@@ -117,7 +117,7 @@
     <div class="grid g3">
       @foreach (['patina', 'scarring', 'carving'] as $k)
         @php $c = craft_by_slug($k); if (!$c) continue; @endphp
-        <a class="tile" href="{{ url('craft/' . $k) }}"><div class="img" style="aspect-ratio:1">{!! macro_slot($k, craft_colour($k)) !!}</div><h3 class="h3">{{ $c['name'] }}</h3><p class="small muted">{{ $c['tagline'] }}</p></a>
+        <a class="tile" href="{{ url('craft/' . $k) }}"><div class="img" style="aspect-ratio:1">{!! craft_visual_slot($k) !!}</div><h3 class="h3">{{ $c['name'] }}</h3><p class="small muted">{{ $c['tagline'] }}</p></a>
       @endforeach
     </div>
   </div></section>

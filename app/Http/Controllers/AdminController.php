@@ -473,6 +473,285 @@ class AdminController extends Controller
     }
 
     /* =========================================================================
+     * CRAFTS & COLLECTIONS MANAGEMENT (CRAFT MEGA-MENU & CRAFT LADDER)
+     * ========================================================================= */
+
+    public function craftsIndex(Request $request)
+    {
+        $query = Collection::withCount('craftProducts')->orderBy('type', 'asc')->orderBy('sort', 'asc')->orderBy('id', 'asc');
+
+        if ($request->filled('search')) {
+            $s = $request->search;
+            $query->where(function ($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                    ->orWhere('slug', 'like', "%{$s}%")
+                    ->orWhere('tagline', 'like', "%{$s}%")
+                    ->orWhere('scale_word', 'like', "%{$s}%");
+            });
+        }
+
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+
+        $items = $query->get();
+        $craftItems = $items->where('type', 'craft')->values();
+        $collectionItems = $items->where('type', 'collection')->values();
+        $visuals = craft_visuals();
+
+        return view('admin.crafts.index', compact('craftItems', 'collectionItems', 'visuals'));
+    }
+
+    public function craftCreate(Request $request)
+    {
+        $defaultType = in_array($request->query('type'), ['craft', 'collection'], true)
+            ? $request->query('type')
+            : 'craft';
+
+        return view('admin.crafts.form', [
+            'item'       => new Collection([
+                'type'      => $defaultType,
+                'active'    => true,
+                'on_ladder' => $defaultType === 'craft',
+                'sort'      => 10,
+            ]),
+            'visual'     => ['colour' => 'Oxblood', 'macro_style' => 'patina', 'image' => ''],
+            'isEdit'     => false,
+        ]);
+    }
+
+    public function craftStore(Request $request)
+    {
+        $request->validate([
+            'type'          => 'required|in:craft,collection',
+            'name'          => 'required|string|max:120',
+            'slug'          => 'nullable|string|max:80|unique:collections,slug',
+            'scale_word'    => 'nullable|string|max:60',
+            'tagline'       => 'nullable|string|max:160',
+            'description'   => 'nullable|string|max:5000',
+            'how_1'         => 'nullable|string|max:1000',
+            'how_2'         => 'nullable|string|max:1000',
+            'how_3'         => 'nullable|string|max:1000',
+            'from_price'    => 'nullable|integer|min:0',
+            'lead_weeks'    => 'nullable|string|max:30',
+            'buy_mode_note' => 'nullable|string|max:160',
+            'sort'          => 'nullable|integer',
+            'seo_title'     => 'nullable|string|max:160',
+            'seo_desc'      => 'nullable|string|max:255',
+        ]);
+
+        $slug = $request->slug ? Str::slug($request->slug) : Str::slug($request->name);
+        if (Collection::where('slug', $slug)->exists()) {
+            $slug .= '-' . time();
+        }
+
+        $item = Collection::create([
+            'slug'          => $slug,
+            'type'          => $request->type,
+            'name'          => trim($request->name),
+            'scale_word'    => $request->scale_word ?: null,
+            'tagline'       => $request->tagline ?: null,
+            'description'   => $request->description ?: null,
+            'how_1'         => $request->how_1 ?: null,
+            'how_2'         => $request->how_2 ?: null,
+            'how_3'         => $request->how_3 ?: null,
+            'from_price'    => $request->filled('from_price') ? (int) $request->from_price : null,
+            'lead_weeks'    => $request->lead_weeks ?: null,
+            'buy_mode_note' => $request->buy_mode_note ?: null,
+            'on_ladder'     => $request->has('on_ladder'),
+            'sort'          => (int) ($request->sort ?? 0),
+            'active'        => $request->has('active'),
+            'seo_title'     => $request->seo_title ?: null,
+            'seo_desc'      => $request->seo_desc ?: null,
+        ]);
+
+        $this->saveCraftVisual($request, $item->slug);
+        crafts(true);
+
+        ActivityLog::create([
+            'admin_id'  => session('admin_user_id'),
+            'action'    => 'create_craft',
+            'entity'    => 'collections',
+            'entity_id' => $item->id,
+            'details'   => "Created {$item->type} '{$item->name}' (slug: {$item->slug})",
+            'ip'        => $request->ip(),
+        ]);
+
+        return redirect()->route('admin.crafts.index')->with('success', ucfirst($item->type) . " '{$item->name}' created successfully.");
+    }
+
+    public function craftEdit($id)
+    {
+        $item = Collection::withCount('craftProducts')->findOrFail($id);
+        $visAll = craft_visuals();
+        $visual = $visAll[$item->slug] ?? [
+            'colour'      => craft_colour($item->slug),
+            'macro_style' => $item->slug,
+            'image'       => '',
+        ];
+
+        return view('admin.crafts.form', [
+            'item'   => $item,
+            'visual' => $visual,
+            'isEdit' => true,
+        ]);
+    }
+
+    public function craftUpdate(Request $request, $id)
+    {
+        $item = Collection::findOrFail($id);
+        $oldSlug = $item->slug;
+
+        $request->validate([
+            'type'          => 'required|in:craft,collection',
+            'name'          => 'required|string|max:120',
+            'slug'          => "nullable|string|max:80|unique:collections,slug,{$id}",
+            'scale_word'    => 'nullable|string|max:60',
+            'tagline'       => 'nullable|string|max:160',
+            'description'   => 'nullable|string|max:5000',
+            'how_1'         => 'nullable|string|max:1000',
+            'how_2'         => 'nullable|string|max:1000',
+            'how_3'         => 'nullable|string|max:1000',
+            'from_price'    => 'nullable|integer|min:0',
+            'lead_weeks'    => 'nullable|string|max:30',
+            'buy_mode_note' => 'nullable|string|max:160',
+            'sort'          => 'nullable|integer',
+            'seo_title'     => 'nullable|string|max:160',
+            'seo_desc'      => 'nullable|string|max:255',
+        ]);
+
+        $slug = $request->slug ? Str::slug($request->slug) : Str::slug($request->name);
+
+        $item->update([
+            'slug'          => $slug,
+            'type'          => $request->type,
+            'name'          => trim($request->name),
+            'scale_word'    => $request->scale_word ?: null,
+            'tagline'       => $request->tagline ?: null,
+            'description'   => $request->description ?: null,
+            'how_1'         => $request->how_1 ?: null,
+            'how_2'         => $request->how_2 ?: null,
+            'how_3'         => $request->how_3 ?: null,
+            'from_price'    => $request->filled('from_price') ? (int) $request->from_price : null,
+            'lead_weeks'    => $request->lead_weeks ?: null,
+            'buy_mode_note' => $request->buy_mode_note ?: null,
+            'on_ladder'     => $request->has('on_ladder'),
+            'sort'          => (int) ($request->sort ?? 0),
+            'active'        => $request->has('active'),
+            'seo_title'     => $request->seo_title ?: null,
+            'seo_desc'      => $request->seo_desc ?: null,
+        ]);
+
+        $this->saveCraftVisual($request, $item->slug, $oldSlug);
+        crafts(true);
+
+        ActivityLog::create([
+            'admin_id'  => session('admin_user_id'),
+            'action'    => 'update_craft',
+            'entity'    => 'collections',
+            'entity_id' => $item->id,
+            'details'   => "Updated {$item->type} '{$item->name}' (slug: {$item->slug})",
+            'ip'        => $request->ip(),
+        ]);
+
+        return redirect()->route('admin.crafts.index')->with('success', ucfirst($item->type) . " '{$item->name}' updated successfully.");
+    }
+
+    public function craftToggle($id)
+    {
+        $item = Collection::findOrFail($id);
+        $item->active = !$item->active;
+        $item->save();
+        crafts(true);
+
+        ActivityLog::create([
+            'admin_id'  => session('admin_user_id'),
+            'action'    => 'toggle_craft',
+            'entity'    => 'collections',
+            'entity_id' => $item->id,
+            'details'   => "Toggled {$item->type} '{$item->name}' to " . ($item->active ? 'Active' : 'Inactive'),
+            'ip'        => request()->ip(),
+        ]);
+
+        return back()->with('success', ucfirst($item->type) . " '{$item->name}' status updated.");
+    }
+
+    public function craftDelete($id)
+    {
+        $item = Collection::withCount('craftProducts')->findOrFail($id);
+        if ($item->craft_products_count > 0) {
+            return back()->with('error', "Cannot delete '{$item->name}' because {$item->craft_products_count} product(s) use this craft. Reassign them first.");
+        }
+
+        $name = $item->name;
+        $slug = $item->slug;
+        $item->delete();
+
+        $vis = craft_visuals();
+        if (isset($vis[$slug])) {
+            unset($vis[$slug]);
+            Setting::updateOrCreate(['k' => 'craft_visuals_json'], ['v' => json_encode($vis, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            Setting::clearCache();
+        }
+        crafts(true);
+
+        ActivityLog::create([
+            'admin_id'  => session('admin_user_id'),
+            'action'    => 'delete_craft',
+            'entity'    => 'collections',
+            'entity_id' => $id,
+            'details'   => "Deleted craft/collection '{$name}'",
+            'ip'        => request()->ip(),
+        ]);
+
+        return redirect()->route('admin.crafts.index')->with('success', "'{$name}' deleted successfully.");
+    }
+
+    protected function saveCraftVisual(Request $request, string $slug, ?string $oldSlug = null): void
+    {
+        $vis = craft_visuals();
+        if ($oldSlug && $oldSlug !== $slug && isset($vis[$oldSlug])) {
+            $existing = $vis[$oldSlug];
+            unset($vis[$oldSlug]);
+        } else {
+            $existing = $vis[$slug] ?? [];
+        }
+
+        $image = trim((string) ($request->input('existing_image', $existing['image'] ?? '')));
+        if ($request->boolean('remove_image')) {
+            $image = '';
+        }
+
+        if ($request->hasFile('image_file')) {
+            $file = $request->file('image_file');
+            if ($file && $file->isValid()) {
+                $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+                if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'svg'], true)) {
+                    $destDir = public_path('uploads/crafts');
+                    if (!file_exists($destDir)) {
+                        mkdir($destDir, 0755, true);
+                    }
+                    $filename = 'craft_' . $slug . '_' . time() . '_' . uniqid() . '.' . $ext;
+                    $file->move($destDir, $filename);
+                    $image = 'uploads/crafts/' . $filename;
+                }
+            }
+        }
+
+        $vis[$slug] = [
+            'colour'      => trim((string) $request->input('macro_colour', $existing['colour'] ?? 'Oxblood')) ?: 'Oxblood',
+            'macro_style' => trim((string) $request->input('macro_style', $existing['macro_style'] ?? $slug)) ?: $slug,
+            'image'       => $image,
+        ];
+
+        Setting::updateOrCreate(
+            ['k' => 'craft_visuals_json'],
+            ['v' => json_encode($vis, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]
+        );
+        Setting::clearCache();
+    }
+
+    /* =========================================================================
      * PRODUCTS MANAGEMENT
      * ========================================================================= */
 
@@ -997,6 +1276,7 @@ class AdminController extends Controller
         foreach ($data as $k => $v) {
             Setting::updateOrCreate(['k' => $k], ['v' => (string)$v]);
         }
+        Setting::clearCache();
 
         ActivityLog::create([
             'admin_id' => session('admin_user_id'),
@@ -1007,5 +1287,318 @@ class AdminController extends Controller
         ]);
 
         return back()->with('success', 'Atelier settings saved successfully.');
+    }
+
+    /* =========================================================================
+     * BESPOKE 7-STEP BUILDER CONFIGURATION
+     * ========================================================================= */
+
+    public function builderIndex()
+    {
+        $builder = bespoke_builder_config();
+        $shapes = bespoke_builder_shapes();
+        $motifs = bespoke_builder_art_motifs();
+        $commissionThreshold = (int) setting('commission_threshold', 85000);
+
+        return view('admin.builder.index', compact('builder', 'shapes', 'motifs', 'commissionThreshold'));
+    }
+
+    public function builderUpdate(Request $request)
+    {
+        $defaults = bespoke_builder_defaults();
+        $validShapes = array_keys(bespoke_builder_shapes());
+        $destDir = public_path('uploads/builder');
+
+        $uploadImage = function ($file, string $prefix) use ($destDir): string {
+            if (!$file || !$file->isValid()) {
+                return '';
+            }
+            if (!file_exists($destDir)) {
+                mkdir($destDir, 0755, true);
+            }
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'svg'], true)) {
+                return '';
+            }
+            $filename = $prefix . '_' . time() . '_' . uniqid() . '.' . $ext;
+            $file->move($destDir, $filename);
+            return 'uploads/builder/' . $filename;
+        };
+
+        // 1. Steps metadata (7 steps)
+        $stepsInput = $request->input('steps', []);
+        $steps = [];
+        foreach ($defaults['steps'] as $i => $defStep) {
+            $key = $defStep['key'];
+            $in = $stepsInput[$key] ?? [];
+            $isCore = in_array($key, ['silhouette', 'review'], true);
+            $steps[] = [
+                'key'      => $key,
+                'label'    => trim((string) ($in['label'] ?? $defStep['label'])) ?: $defStep['label'],
+                'title'    => trim((string) ($in['title'] ?? $defStep['title'])) ?: $defStep['title'],
+                'subtitle' => trim((string) ($in['subtitle'] ?? '')),
+                'enabled'  => $isCore ? true : !empty($in['enabled']),
+            ];
+        }
+
+        // 2. Step 1: Silhouettes
+        $silInputs = $request->input('silhouettes', []);
+        $silFiles = $request->file('silhouettes', []);
+        $silhouettes = [];
+        foreach ($silInputs as $idx => $row) {
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $shape = (string) ($row['shape'] ?? 'loafer');
+            if (!in_array($shape, $validShapes, true)) {
+                $shape = 'loafer';
+            }
+            $image = trim((string) ($row['existing_image'] ?? ''));
+            if (!empty($row['remove_image'])) {
+                $image = '';
+            }
+            if (isset($silFiles[$idx]['image_file'])) {
+                $uploaded = $uploadImage($silFiles[$idx]['image_file'], 'sil');
+                if ($uploaded !== '') {
+                    $image = $uploaded;
+                }
+            }
+            $silhouettes[] = [
+                'name'         => $name,
+                'shape'        => $shape,
+                'price'        => max(0, (int) ($row['price'] ?? 0)),
+                'is_accessory' => !empty($row['is_accessory']),
+                'image'        => $image,
+                'active'       => !empty($row['active']),
+                'sort'         => (int) ($row['sort'] ?? (($idx + 1) * 10)),
+            ];
+        }
+        if (empty($silhouettes)) {
+            return back()->withErrors(['silhouettes' => 'At least one silhouette is required for Step 1.'])->withInput();
+        }
+        usort($silhouettes, fn($a, $b) => $a['sort'] <=> $b['sort']);
+
+        // 3. Step 2: Colours & options
+        $colours = [];
+        foreach ($request->input('colours', []) as $idx => $row) {
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $hex = trim((string) ($row['hex'] ?? '#4b1719'));
+            if (!preg_match('/^#[0-9a-fA-F]{6}$/', $hex)) {
+                $hex = '#4b1719';
+            }
+            $colours[] = [
+                'name'   => $name,
+                'hex'    => strtolower($hex),
+                'active' => !empty($row['active']),
+                'sort'   => (int) ($row['sort'] ?? (($idx + 1) * 10)),
+            ];
+        }
+        if (empty($colours)) {
+            $colours = $defaults['colours'];
+        }
+        usort($colours, fn($a, $b) => $a['sort'] <=> $b['sort']);
+
+        $colOptIn = $request->input('colour_options', []);
+        $colourOptions = [
+            'allow_custom'       => !empty($colOptIn['allow_custom']),
+            'custom_label'       => trim((string) ($colOptIn['custom_label'] ?? 'Custom')) ?: 'Custom',
+            'custom_placeholder' => trim((string) ($colOptIn['custom_placeholder'] ?? $defaults['colour_options']['custom_placeholder'])),
+            'custom_note'        => trim((string) ($colOptIn['custom_note'] ?? $defaults['colour_options']['custom_note'])),
+            'custom_extra_weeks' => max(0, (int) ($colOptIn['custom_extra_weeks'] ?? 1)),
+        ];
+
+        // 4. Step 3: Crafts
+        $crafts = [];
+        foreach ($request->input('crafts', []) as $idx => $row) {
+            $slug = Str::slug((string) ($row['slug'] ?? $row['name'] ?? ''));
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($slug === '' || $name === '') {
+                continue;
+            }
+            $leadMin = max(1, (int) ($row['lead_min'] ?? 4));
+            $leadMax = max($leadMin, (int) ($row['lead_max'] ?? ($leadMin + 2)));
+            $crafts[] = [
+                'slug'                => $slug,
+                'name'                => $name,
+                'scale'               => trim((string) ($row['scale'] ?? '')),
+                'description'         => trim((string) ($row['description'] ?? '')),
+                'macro_colour'        => trim((string) ($row['macro_colour'] ?? 'Cognac')) ?: 'Cognac',
+                'price'               => max(0, (int) ($row['price'] ?? 0)),
+                'acc_multiplier'      => max(0, min(2, (float) ($row['acc_multiplier'] ?? 0.5))),
+                'lead_min'            => $leadMin,
+                'lead_max'            => $leadMax,
+                'triggers_commission' => !empty($row['triggers_commission']),
+                'active'              => !empty($row['active']),
+                'sort'                => (int) ($row['sort'] ?? (($idx + 1) * 10)),
+            ];
+        }
+        if (empty($crafts)) {
+            $crafts = $defaults['crafts'];
+        }
+        usort($crafts, fn($a, $b) => $a['sort'] <=> $b['sort']);
+
+        // 5. Step 4: Artworks & options
+        $artInputs = $request->input('artworks', []);
+        $artFiles = $request->file('artworks', []);
+        $artworks = [];
+        foreach ($artInputs as $idx => $row) {
+            $craftSlug = Str::slug((string) ($row['craft_slug'] ?? ''));
+            $label = trim((string) ($row['label'] ?? ''));
+            if ($craftSlug === '' || $label === '') {
+                continue;
+            }
+            $key = Str::slug((string) ($row['key'] ?? $label), '_');
+            if ($key === '') {
+                $key = 'art_' . ($idx + 1);
+            }
+            $motif = trim((string) ($row['motif'] ?? $key));
+            $image = trim((string) ($row['existing_image'] ?? ''));
+            if (!empty($row['remove_image'])) {
+                $image = '';
+            }
+            if (isset($artFiles[$idx]['image_file'])) {
+                $uploaded = $uploadImage($artFiles[$idx]['image_file'], 'art');
+                if ($uploaded !== '') {
+                    $image = $uploaded;
+                }
+            }
+            $artworks[] = [
+                'craft_slug' => $craftSlug,
+                'key'        => $key,
+                'motif'      => $motif,
+                'label'      => $label,
+                'subtitle'   => trim((string) ($row['subtitle'] ?? '')),
+                'price'      => max(0, (int) ($row['price'] ?? 0)),
+                'image'      => $image,
+                'active'     => !empty($row['active']),
+                'sort'       => (int) ($row['sort'] ?? (($idx + 1) * 10)),
+            ];
+        }
+        usort($artworks, fn($a, $b) => $a['sort'] <=> $b['sort']);
+
+        $artOptIn = $request->input('artwork_options', []);
+        $artworkOptions = [
+            'allow_custom'       => !empty($artOptIn['allow_custom']),
+            'custom_label'       => trim((string) ($artOptIn['custom_label'] ?? 'Your own')) ?: 'Your own',
+            'custom_sub'         => trim((string) ($artOptIn['custom_sub'] ?? $defaults['artwork_options']['custom_sub'])),
+            'custom_price'       => max(0, (int) ($artOptIn['custom_price'] ?? 8000)),
+            'custom_extra_weeks' => max(0, (int) ($artOptIn['custom_extra_weeks'] ?? 2)),
+            'no_artwork_note'    => trim((string) ($artOptIn['no_artwork_note'] ?? $defaults['artwork_options']['no_artwork_note'])),
+        ];
+
+        // 6. Step 5: Personalise
+        $persIn = $request->input('personalise', []);
+        $placements = array_values(array_filter(array_map('trim', explode(',', (string) ($persIn['placements_csv'] ?? 'Heel, Insole, Tongue')))));
+        if (empty($placements)) {
+            $placements = ['Heel', 'Insole', 'Tongue'];
+        }
+        $personalise = [
+            'initials_enabled'    => !empty($persIn['initials_enabled']),
+            'initials_price'      => max(0, (int) ($persIn['initials_price'] ?? 1500)),
+            'initials_max_length' => max(1, min(10, (int) ($persIn['initials_max_length'] ?? 3))),
+            'placements'          => $placements,
+            'gold_enabled'        => !empty($persIn['gold_enabled']),
+            'gold_label'          => trim((string) ($persIn['gold_label'] ?? 'Gold initials')) ?: 'Gold initials',
+            'gold_price'          => max(0, (int) ($persIn['gold_price'] ?? 2500)),
+            'nails_enabled'       => !empty($persIn['nails_enabled']),
+            'nails_label'         => trim((string) ($persIn['nails_label'] ?? 'Brass nail monogram on the sole')) ?: 'Brass nail monogram on the sole',
+            'nails_price'         => max(0, (int) ($persIn['nails_price'] ?? 3500)),
+            'note'                => trim((string) ($persIn['note'] ?? '')),
+        ];
+
+        // 7. Step 6: Sizing
+        $sizeIn = $request->input('sizing', []);
+        $systems = array_values(array_intersect(['India', 'UK', 'EU', 'US'], (array) ($sizeIn['systems'] ?? ['India', 'UK', 'EU', 'US'])));
+        if (empty($systems)) {
+            $systems = ['India', 'UK', 'EU', 'US'];
+        }
+        $defaultSys = (string) ($sizeIn['default_system'] ?? $systems[0]);
+        if (!in_array($defaultSys, $systems, true)) {
+            $defaultSys = $systems[0];
+        }
+        $ukMin = max(1, (float) ($sizeIn['uk_min'] ?? 5));
+        $ukMax = max($ukMin, (float) ($sizeIn['uk_max'] ?? 12));
+        $ukStep = in_array((float) ($sizeIn['uk_step'] ?? 0.5), [0.5, 1.0], true) ? (float) ($sizeIn['uk_step'] ?? 0.5) : 0.5;
+        $beltSizes = array_values(array_filter(array_map('trim', explode(',', (string) ($sizeIn['belt_sizes_csv'] ?? '80 cm, 85 cm, 90 cm, 95 cm, 100 cm, 105 cm, 110 cm')))));
+        if (empty($beltSizes)) {
+            $beltSizes = $defaults['sizing']['belt_sizes'];
+        }
+        $sizing = [
+            'systems'        => $systems,
+            'default_system' => $defaultSys,
+            'uk_min'         => $ukMin,
+            'uk_max'         => $ukMax,
+            'uk_step'        => $ukStep,
+            'belt_sizes'     => $beltSizes,
+            'wallet_note'    => trim((string) ($sizeIn['wallet_note'] ?? 'Wallets are one size.')),
+        ];
+
+        // 8. Step 7: Review & Commission rules
+        $revIn = $request->input('review', []);
+        $review = [
+            'preview_caption' => trim((string) ($revIn['preview_caption'] ?? $defaults['review']['preview_caption'])),
+            'commission_note' => trim((string) ($revIn['commission_note'] ?? $defaults['review']['commission_note'])),
+            'commission_cta'  => trim((string) ($revIn['commission_cta'] ?? 'Commission this pair')) ?: 'Commission this pair',
+            'bag_cta'         => trim((string) ($revIn['bag_cta'] ?? 'Add to Bag')) ?: 'Add to Bag',
+            'allow_share'     => !empty($revIn['allow_share']),
+            'allow_whatsapp'  => !empty($revIn['allow_whatsapp']),
+        ];
+
+        $payload = [
+            'steps'           => $steps,
+            'silhouettes'     => $silhouettes,
+            'colours'         => $colours,
+            'colour_options'  => $colourOptions,
+            'crafts'          => $crafts,
+            'artworks'        => $artworks,
+            'artwork_options' => $artworkOptions,
+            'personalise'     => $personalise,
+            'sizing'          => $sizing,
+            'review'          => $review,
+        ];
+
+        Setting::updateOrCreate(
+            ['k' => 'bespoke_builder_json'],
+            ['v' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]
+        );
+
+        if ($request->filled('commission_threshold')) {
+            Setting::updateOrCreate(
+                ['k' => 'commission_threshold'],
+                ['v' => (string) max(0, (int) $request->input('commission_threshold'))]
+            );
+        }
+
+        Setting::clearCache();
+
+        ActivityLog::create([
+            'admin_id' => session('admin_user_id'),
+            'action'   => 'update_builder',
+            'entity'   => 'settings',
+            'details'  => 'Updated Bespoke 7-step builder configuration',
+            'ip'       => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Bespoke 7-step builder configuration saved.');
+    }
+
+    public function builderReset(Request $request)
+    {
+        Setting::where('k', 'bespoke_builder_json')->delete();
+        Setting::clearCache();
+
+        ActivityLog::create([
+            'admin_id' => session('admin_user_id'),
+            'action'   => 'reset_builder',
+            'entity'   => 'settings',
+            'details'  => 'Reset Bespoke 7-step builder configuration to defaults',
+            'ip'       => $request->ip(),
+        ]);
+
+        return back()->with('success', 'Bespoke builder restored to default settings.');
     }
 }

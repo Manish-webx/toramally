@@ -12,12 +12,18 @@ class Setting extends Model
 
     protected $fillable = ['k', 'v'];
 
+    protected static ?array $cached = null;
+
     public static function get(string $key, $default = '')
     {
-        static $cached = null;
-        if ($cached === null) {
-            $cached = static::pluck('v', 'k')->all();
+        if (static::$cached === null) {
+            static::$cached = static::pluck('v', 'k')->all();
         }
-        return (isset($cached[$key]) && $cached[$key] !== '') ? $cached[$key] : $default;
+        return (isset(static::$cached[$key]) && static::$cached[$key] !== '') ? static::$cached[$key] : $default;
+    }
+
+    public static function clearCache(): void
+    {
+        static::$cached = null;
     }
 }

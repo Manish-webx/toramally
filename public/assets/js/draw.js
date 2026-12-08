@@ -55,6 +55,7 @@ const SHAPES = {
 };
 
 function artwork(kind, cx, cy, c, scale=1){
+  if(!kind || kind==="none" || kind==="lattice") return "";
   const g = (s)=>`<g transform="translate(${cx} ${cy}) scale(${scale})">${s}</g>`;
   const gold="#c9a55a", red="#9b2d2a", leaf="#4f6b3a", ivory="#efe6cf", blue="#2c4a78";
   if(kind==="peacock") return g(`
@@ -109,9 +110,10 @@ function shoeSVG(o={}){
   }
   const [vx,vy]=sh.vamp;
   if(craft==="miniature"||craft==="bespoke") over+=artwork(o.art||"botanical",vx,vy,ink,o.artScale||(sh.acc?1.1:.9));
-  if(craft==="tattoo") over+=artwork(o.art||"mandala",vx,vy,ink,sh.acc?1:.6);
-  if(craft==="carving") over+=artwork(o.art||"snake",vx,vy,mix(base,.12),sh.acc?1:.8);
-  if(craft==="velvet"&&!sh.acc) over+=`<path d="M${vx-18} ${vy-12} h34 l4 12 -4 12 h-34z" fill="${mix(base,-.6)}" stroke="#b08d4f" stroke-width=".8"/><path d="M${vx-12} ${vy} h24" stroke="#b08d4f" stroke-width=".8"/>`;
+  else if(craft==="tattoo") over+=artwork(o.art||"mandala",vx,vy,ink,sh.acc?1:.6);
+  else if(craft==="carving") over+=artwork(o.art||"snake",vx,vy,mix(base,.12),sh.acc?1:.8);
+  else if(craft==="velvet"&&!sh.acc) over+=`<path d="M${vx-18} ${vy-12} h34 l4 12 -4 12 h-34z" fill="${mix(base,-.6)}" stroke="#b08d4f" stroke-width=".8"/><path d="M${vx-12} ${vy} h24" stroke="#b08d4f" stroke-width=".8"/>`;
+  else if(o.art && o.art!=="none" && o.art!=="lattice") over+=artwork(o.art,vx,vy,ink,o.artScale||(sh.acc?1:.8));
   let extra="";
   if(sh.insole) extra+=`<path d="M40 176 L40 166 C40 162 44 160 50 160 L150 162 L148 176 Z" fill="#c8b48f"/><path d="M50 164 L146 166" stroke="#a8946f" stroke-width=".8"/>`;
   let soleSvg="";

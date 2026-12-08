@@ -44,6 +44,15 @@ Route::prefix('admin')->group(function () {
         Route::post('/categories/{id}/toggle', [AdminController::class, 'categoryToggle'])->name('admin.categories.toggle');
         Route::post('/categories/{id}/delete', [AdminController::class, 'categoryDelete'])->name('admin.categories.delete');
 
+        // Crafts & Collections (Craft Mega-Menu & Craft Ladder)
+        Route::get('/crafts', [AdminController::class, 'craftsIndex'])->name('admin.crafts.index');
+        Route::get('/crafts/create', [AdminController::class, 'craftCreate'])->name('admin.crafts.create');
+        Route::post('/crafts', [AdminController::class, 'craftStore'])->name('admin.crafts.store');
+        Route::get('/crafts/{id}/edit', [AdminController::class, 'craftEdit'])->name('admin.crafts.edit');
+        Route::post('/crafts/{id}', [AdminController::class, 'craftUpdate'])->name('admin.crafts.update');
+        Route::post('/crafts/{id}/toggle', [AdminController::class, 'craftToggle'])->name('admin.crafts.toggle');
+        Route::post('/crafts/{id}/delete', [AdminController::class, 'craftDelete'])->name('admin.crafts.delete');
+
         // Products & Silhouettes
         Route::get('/products', [AdminController::class, 'productsIndex'])->name('admin.products.index');
         Route::get('/products/create', [AdminController::class, 'productCreate'])->name('admin.products.create');
@@ -51,6 +60,11 @@ Route::prefix('admin')->group(function () {
         Route::get('/products/{id}/edit', [AdminController::class, 'productEdit'])->name('admin.products.edit');
         Route::post('/products/{id}', [AdminController::class, 'productUpdate'])->name('admin.products.update');
         Route::post('/products/{id}/toggle', [AdminController::class, 'productToggleStatus'])->name('admin.products.toggle');
+
+        // Bespoke Builder (7-Step Configuration)
+        Route::get('/builder', [AdminController::class, 'builderIndex'])->name('admin.builder.index');
+        Route::post('/builder', [AdminController::class, 'builderUpdate'])->name('admin.builder.update');
+        Route::post('/builder/reset', [AdminController::class, 'builderReset'])->name('admin.builder.reset');
 
         // Bespoke Commissions
         Route::get('/commissions', [AdminController::class, 'commissionsIndex'])->name('admin.commissions.index');

@@ -2,12 +2,77 @@
 
 @section('content')
 @php
+    $b = bespoke_builder_config();
+
+    $silList = [];
+    foreach ($b['silhouettes'] as $s) {
+        if (empty($s['active'])) continue;
+        $silList[] = [
+            $s['name'],
+            $s['shape'] ?: 'loafer',
+            (int) $s['price'],
+            !empty($s['is_accessory']),
+            !empty($s['image']) ? asset($s['image']) : '',
+        ];
+    }
+
+    $colourMap = [];
+    foreach ($b['colours'] as $c) {
+        if (empty($c['active'])) continue;
+        $colourMap[$c['name']] = $c['hex'];
+    }
+
+    $craftMap = [];
+    foreach ($b['crafts'] as $cr) {
+        if (empty($cr['active'])) continue;
+        $craftMap[$cr['slug']] = [
+            'price'               => (int) $cr['price'],
+            'weeks'               => [(int) $cr['lead_min'], (int) $cr['lead_max']],
+            'acc_multiplier'      => (float) ($cr['acc_multiplier'] ?? 0.5),
+            'triggers_commission' => !empty($cr['triggers_commission']),
+            'name'                => $cr['name'],
+            'scale'               => $cr['scale'] ?? '',
+            'description'         => $cr['description'] ?? '',
+            'macro_colour'        => $cr['macro_colour'] ?? 'Cognac',
+        ];
+    }
+
+    $artMap = [];
+    foreach ($b['artworks'] as $a) {
+        if (empty($a['active'])) continue;
+        $artMap[$a['craft_slug']][] = [
+            'key'      => $a['key'],
+            'label'    => $a['label'],
+            'motif'    => $a['motif'] ?? $a['key'],
+            'subtitle' => $a['subtitle'] ?? '',
+            'price'    => (int) ($a['price'] ?? 0),
+            'image'    => !empty($a['image']) ? asset($a['image']) : '',
+        ];
+    }
+
     $cfg = [
-        'SIL'   => [['Belgian loafer', 'loafer', 16000], ['Penny loafer', 'penny', 17000], ['Mule', 'mule', 14000], ['Oxford', 'oxford', 24000], ['Wholecut Oxford', 'wholecut', 25000], ['Derby', 'derby', 23000], ['Adelaide Oxford', 'adelaide', 24000], ['Belt', 'belt', 7000], ['Wallet', 'wallet', 5000]],
-        'CRAFT' => ['patina' => [2000, [4, 6]], 'scarring' => [6000, [5, 7]], 'miniature' => [7000, [6, 8]], 'tattoo' => [8000, [6, 8]], 'carving' => [45000, [10, 14]]],
-        'ART'   => ['scarring' => [['lattice', 'House lattice']], 'miniature' => [['botanical', 'Botanical border'], ['peacock', 'Peacock'], ['mahi', 'The house fish']], 'tattoo' => [['mandala', 'Mandala'], ['mahi', 'The house fish']], 'carving' => [['snake', 'Serpent']]],
-        'ADDON' => ['initials' => 1500, 'gold' => 2500, 'nails' => 3500, 'custom' => 8000],
-        'from'  => $from ? ['sil' => $from['silhouette'], 'colour' => $from['colours'][0]['name'], 'craft' => $from['craft'], 'art' => $from['drawing']['art'] ?? ''] : null,
+        'STEPS'       => array_values($b['steps']),
+        'SIL'         => $silList,
+        'COLOURS'     => $colourMap,
+        'COL_OPT'     => $b['colour_options'],
+        'CRAFT'       => $craftMap,
+        'ART'         => $artMap,
+        'ART_OPT'     => $b['artwork_options'],
+        'PERSONALISE' => $b['personalise'],
+        'SIZING'      => $b['sizing'],
+        'REVIEW'      => $b['review'],
+        'ADDON'       => [
+            'initials' => (int) ($b['personalise']['initials_price'] ?? 1500),
+            'gold'     => (int) ($b['personalise']['gold_price'] ?? 2500),
+            'nails'    => (int) ($b['personalise']['nails_price'] ?? 3500),
+            'custom'   => (int) ($b['artwork_options']['custom_price'] ?? 8000),
+        ],
+        'from'        => $from ? [
+            'sil'    => $from['silhouette'],
+            'colour' => $from['colours'][0]['name'] ?? '',
+            'craft'  => $from['craft'] ?? '',
+            'art'    => $from['drawing']['art'] ?? '',
+        ] : null,
     ];
 @endphp
 
@@ -16,7 +81,7 @@
   <div class="builder">
     <div>
       <div class="prev" data-prev aria-live="polite"></div>
-      <p class="small muted" style="margin-top:8px">Illustration. Your pair is made by hand; a real swatch photograph and design proof follow for custom work.</p>
+      <p class="small muted" style="margin-top:8px">{{ $b['review']['preview_caption'] }}</p>
     </div>
     <div>
       <div class="prog" data-prog aria-hidden="true"></div>

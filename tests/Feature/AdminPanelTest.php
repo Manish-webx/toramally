@@ -284,4 +284,83 @@ class AdminPanelTest extends TestCase
         $pdpResponse->assertStatus(200);
         $pdpResponse->assertSee('Royal Loafer');
     }
+
+    public function test_admin_can_customize_bespoke_builder_and_silhouettes(): void
+    {
+        $response = $this->withSession(['admin_user_id' => 1])->get('/admin/builder');
+        $response->assertStatus(200);
+        $response->assertSee('Bespoke 7-Step Builder');
+        $response->assertSee('Belgian loafer');
+
+        $updateResponse = $this->withSession(['admin_user_id' => 1])
+            ->post('/admin/builder', [
+                'steps' => [
+                    'silhouette'  => ['label' => 'Style', 'title' => 'Pick your silhouette', 'subtitle' => 'Start here', 'enabled' => '1'],
+                    'colour'      => ['label' => 'Shade', 'title' => 'Choose shade', 'subtitle' => '', 'enabled' => '1'],
+                    'craft'       => ['label' => 'Craft', 'title' => 'Choose a craft', 'subtitle' => '', 'enabled' => '1'],
+                    'artwork'     => ['label' => 'Artwork', 'title' => 'Choose the artwork', 'subtitle' => '', 'enabled' => '1'],
+                    'personalise' => ['label' => 'Mark', 'title' => 'Add your mark', 'subtitle' => '', 'enabled' => '1'],
+                    'size'        => ['label' => 'Size', 'title' => 'Your size', 'subtitle' => '', 'enabled' => '1'],
+                    'review'      => ['label' => 'Review', 'title' => 'Your Tōramally', 'subtitle' => '', 'enabled' => '1'],
+                ],
+                'silhouettes' => [
+                    ['name' => 'Jodhpur Boot', 'shape' => 'oxford', 'price' => 29000, 'active' => '1', 'sort' => 10],
+                ],
+                'colours' => [
+                    ['name' => 'Emerald', 'hex' => '#1f3d2b', 'active' => '1', 'sort' => 10],
+                ],
+                'colour_options' => ['allow_custom' => '1', 'custom_label' => 'Custom', 'custom_extra_weeks' => 1],
+                'crafts' => [
+                    ['slug' => 'patina', 'name' => 'Patina', 'scale' => 'Quiet', 'price' => 3000, 'acc_multiplier' => 0.5, 'lead_min' => 4, 'lead_max' => 6, 'active' => '1', 'sort' => 10],
+                ],
+                'artworks' => [],
+                'artwork_options' => ['allow_custom' => '1', 'custom_label' => 'Your own', 'custom_price' => 9000, 'custom_extra_weeks' => 2, 'no_artwork_note' => '{craft} carries no artwork.'],
+                'personalise' => ['initials_enabled' => '1', 'initials_price' => 2000, 'initials_max_length' => 3, 'placements_csv' => 'Heel, Insole', 'gold_enabled' => '1', 'gold_label' => 'Gold initials', 'gold_price' => 2500, 'nails_enabled' => '1', 'nails_label' => 'Brass nails', 'nails_price' => 3500],
+                'sizing' => ['systems' => ['UK', 'EU'], 'default_system' => 'UK', 'uk_min' => 5, 'uk_max' => 12, 'uk_step' => 0.5, 'belt_sizes_csv' => '85 cm, 90 cm', 'wallet_note' => 'Wallets are one size.'],
+                'review' => ['preview_caption' => 'Custom preview', 'commission_note' => 'House quote note', 'commission_cta' => 'Commission pair', 'bag_cta' => 'Add to Bag', 'allow_share' => '1', 'allow_whatsapp' => '1'],
+                'commission_threshold' => 95000,
+            ]);
+
+        $updateResponse->assertRedirect();
+
+        $builderPage = $this->get('/bespoke/build');
+        $builderPage->assertStatus(200);
+        $builderPage->assertSee('Jodhpur Boot');
+        $builderPage->assertSee('Pick your silhouette');
+
+        $resetResponse = $this->withSession(['admin_user_id' => 1])->post('/admin/builder/reset');
+        $resetResponse->assertRedirect();
+
+        $restoredPage = $this->get('/bespoke/build');
+        $restoredPage->assertStatus(200);
+        $restoredPage->assertSee('Belgian loafer');
+    }
+
+    public function test_admin_can_manage_crafts_and_mega_menu(): void
+    {
+        $response = $this->withSession(['admin_user_id' => 1])->get('/admin/crafts');
+        $response->assertStatus(200);
+        $response->assertSee('Craft Mega-Menu');
+        $response->assertSee('Velvet');
+
+        $storeResponse = $this->withSession(['admin_user_id' => 1])->post('/admin/crafts', [
+            'type'          => 'craft',
+            'name'          => 'Embroidery',
+            'slug'          => 'embroidery',
+            'scale_word'    => 'Threaded',
+            'tagline'       => 'Silk thread, stitched by hand',
+            'description'   => 'Fine silk embroidery.',
+            'from_price'    => 32000,
+            'lead_weeks'    => '7 to 9',
+            'macro_style'   => 'miniature',
+            'macro_colour'  => 'Forest Green',
+            'sort'          => 75,
+            'on_ladder'     => '1',
+            'active'        => '1',
+        ]);
+        $storeResponse->assertRedirect(route('admin.crafts.index'));
+
+        $this->get('/')->assertStatus(200)->assertSee('Silk thread, stitched by hand');
+        $this->get('/craft/embroidery')->assertStatus(200)->assertSee('Embroidery');
+    }
 }

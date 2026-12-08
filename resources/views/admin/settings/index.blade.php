@@ -113,7 +113,7 @@
                 <div class="mb-3">
                     <label class="form-label-custom">Commission Threshold (INR)</label>
                     <input type="number" name="commission_threshold" class="form-control-custom" value="{{ $settings['commission_threshold'] ?? 85000 }}">
-                    <div style="font-size:11.5px;color:var(--muted);margin-top:3px">Bespoke designs above this estimated amount automatically require house consultation.</div>
+                    <div style="font-size:11.5px;color:var(--muted);margin-top:3px">Bespoke designs above this estimated amount automatically require house consultation. <a href="{{ route('admin.builder.index') }}" style="color:var(--green-900);font-weight:500">Manage all 7 builder steps &amp; silhouettes →</a></div>
                 </div>
             </div>
 

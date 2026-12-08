@@ -24,7 +24,7 @@
       @endif
     </div>
   </div>
-  <div class="art" style="aspect-ratio:1">{!! macro_slot($c['slug'], craft_colour($c['slug'])) !!}</div>
+  <div class="art" style="aspect-ratio:1">{!! craft_visual_slot($c['slug']) !!}</div>
 </div></section>
 
 <section class="section"><div class="wrap">

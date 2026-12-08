@@ -414,73 +414,209 @@ let builderRedraw=null;
 const BR=$("[data-builder]");
 if(BR){
   const CFG=JSON.parse($("#builderData").textContent);
-  const {SIL,CRAFT,ART,ADDON}=CFG, STEPS=["Silhouette","Colour","Craft","Artwork","Personalise","Size","Review"];
-  const COLOURS=D.COLOURS, craftOf=s=>TM.crafts.find(c=>c.slug===s)||{name:s,scale:"",what:""};
-  const def=()=>({step:0,sil:"",colour:"",craft:"",art:"",custom:false,hex:"",initials:"",place:"Heel",gold:false,nails:false,size:"",notes:""});
+  const STEPS_META=CFG.STEPS||[
+    {key:"silhouette",label:"Silhouette",title:"Choose a silhouette",subtitle:"",enabled:true},
+    {key:"colour",label:"Colour",title:"Choose a colour",subtitle:"",enabled:true},
+    {key:"craft",label:"Craft",title:"Choose a craft",subtitle:"",enabled:true},
+    {key:"artwork",label:"Artwork",title:"Choose the artwork",subtitle:"",enabled:true},
+    {key:"personalise",label:"Personalise",title:"Add your mark",subtitle:"",enabled:true},
+    {key:"size",label:"Size",title:"Your size",subtitle:"",enabled:true},
+    {key:"review",label:"Review",title:"Your Tōramally",subtitle:"",enabled:true}
+  ];
+  const ENABLED_STEPS=STEPS_META.map((st,i)=>st.enabled!==false?i:-1).filter(i=>i>=0);
+  const {SIL,CRAFT,ART,ADDON}=CFG;
+  const COL_OPT=CFG.COL_OPT||{allow_custom:true,custom_label:"Custom",custom_placeholder:"#3A5F4B, or 'the green of old bottle glass'",custom_note:"We reply with a photograph of a real swatch for your approval.",custom_extra_weeks:1};
+  const ART_OPT=CFG.ART_OPT||{allow_custom:true,custom_label:"Your own",custom_sub:"Sketch, pattern or inspiration.",custom_price:8000,custom_extra_weeks:2,no_artwork_note:"{craft} carries no artwork. The colour is the art. Continue to add your mark."};
+  const PERS=CFG.PERSONALISE||{initials_enabled:true,initials_price:1500,initials_max_length:3,placements:["Heel","Insole","Tongue"],gold_enabled:true,gold_label:"Gold initials",gold_price:2500,nails_enabled:true,nails_label:"Brass nail monogram on the sole",nails_price:3500,note:""};
+  const SIZING=CFG.SIZING||{systems:["India","UK","EU","US"],default_system:"India",uk_min:5,uk_max:12,uk_step:0.5,belt_sizes:["80 cm","85 cm","90 cm","95 cm","100 cm","105 cm","110 cm"],wallet_note:"Wallets are one size."};
+  const REV=CFG.REVIEW||{commission_note:"Custom work is quoted by the house after a short conversation. The estimate becomes final once confirmed.",commission_cta:"Commission this pair",bag_cta:"Add to Bag",allow_share:true,allow_whatsapp:true};
+  const COLOURS=(CFG.COLOURS&&Object.keys(CFG.COLOURS).length)?CFG.COLOURS:D.COLOURS;
+  Object.assign(D.COLOURS,COLOURS);
+  if(!store.get("sizesys",null)&&SIZING.default_system) SIZESYS=SIZING.default_system;
+  if(SIZING.systems&&SIZING.systems.length&&!SIZING.systems.includes(SIZESYS)) SIZESYS=SIZING.systems[0];
+
+  const craftMeta=slug=>{
+    const c=CRAFT[slug];
+    const tm=TM.crafts.find(x=>x.slug===slug)||{};
+    if(!c) return {name:tm.name||slug,scale:tm.scale||"",what:tm.what||"",price:0,weeks:[4,6],acc_multiplier:.5,triggers_commission:slug==="carving",macro_colour:D.CRAFT_COLOUR[slug]||"Cognac"};
+    if(Array.isArray(c)) return {name:tm.name||slug,scale:tm.scale||"",what:tm.what||"",price:c[0],weeks:c[1],acc_multiplier:.5,triggers_commission:slug==="carving",macro_colour:D.CRAFT_COLOUR[slug]||"Cognac"};
+    return {name:c.name||tm.name||slug,scale:c.scale||tm.scale||"",what:c.description||tm.what||"",price:Number(c.price||0),weeks:c.weeks||[4,6],acc_multiplier:Number(c.acc_multiplier??.5),triggers_commission:!!c.triggers_commission,macro_colour:c.macro_colour||D.CRAFT_COLOUR[slug]||"Cognac"};
+  };
+  const craftKeys=()=>Object.keys(CRAFT);
+  const minCraftPrice=(acc)=>craftKeys().length?Math.min(...craftKeys().map(k=>{const m=craftMeta(k);return acc?Math.round(m.price*m.acc_multiplier):m.price})):0;
+  const artListFor=(slug)=>(ART[slug]||[]).map(a=>Array.isArray(a)?{key:a[0],label:a[1],motif:a[0],subtitle:"",price:0,image:""}:a);
+  const artFind=(slug,key)=>artListFor(slug).find(a=>a.key===key);
+
+  const def=()=>({step:ENABLED_STEPS[0]||0,sil:"",colour:"",craft:"",art:"",custom:false,hex:"",initials:"",place:(PERS.placements&&PERS.placements[0])||"Heel",gold:false,nails:false,size:"",notes:""});
   let B=store.get("build",null)||def(); let FILES=[];
   const q=new URLSearchParams(location.search);
   if(q.get("b")){try{B={...def(),...JSON.parse(decodeURIComponent(escape(atob(q.get("b")))))}}catch(e){}}
-  else if(CFG.from){const f=CFG.from;B={...def(),sil:SIL.find(x=>x[0]===f.sil)?f.sil:"Belgian loafer",colour:f.colour,craft:CRAFT[f.craft]?f.craft:"",art:f.art||"",step:CRAFT[f.craft]?3:1}}
+  else if(CFG.from){const f=CFG.from;B={...def(),sil:SIL.find(x=>x[0]===f.sil)?f.sil:(SIL[0]?SIL[0][0]:"Belgian loafer"),colour:f.colour,craft:CRAFT[f.craft]?f.craft:"",art:f.art||"",step:CRAFT[f.craft]?3:1}}
   else if(q.get("craft")&&CRAFT[q.get("craft")]){B={...def(),craft:q.get("craft")}}
-  const shape=()=> (SIL.find(x=>x[0]===B.sil)||[,"loafer"])[1];
-  const isAcc=()=>["belt","wallet"].includes(shape());
-  const est=()=>{ const s=SIL.find(x=>x[0]===B.sil); if(!s)return null; const acc=isAcc();
-    let p=s[2], w=[4,6]; if(B.craft){const c=CRAFT[B.craft];p+=acc?Math.round(c[0]*.5):c[0];w=c[1].slice()}
-    if(B.custom){p+=ADDON.custom;w=[w[0]+2,w[1]+2]} if(B.colour==="Custom"){w=[w[0]+1,w[1]+1]}
-    if(B.initials)p+=ADDON.initials; if(B.gold)p+=ADDON.gold; if(B.nails&&!acc)p+=ADDON.nails;
-    return {price:p,weeks:w,commission:B.custom||B.craft==="carving"||p>=TM.threshold||B.colour==="Custom"}; };
-  const prevColour=()=> B.colour&&B.colour!=="Custom"?B.colour:(/^#?[0-9a-f]{6}$/i.test(B.hex)?(B.hex[0]==="#"?B.hex:"#"+B.hex):"Oxblood");
+  if(!ENABLED_STEPS.includes(B.step)) B.step=ENABLED_STEPS[0]||0;
+
+  const silItem=()=>SIL.find(x=>x[0]===B.sil)||null;
+  const shape=()=> (silItem()||[,"loafer"])[1];
+  const isAcc=()=> {const s=silItem(); return s?(s[3]!==undefined?!!s[3]:["belt","wallet"].includes(s[1])):false;};
+  const est=()=>{
+    const s=silItem(); if(!s)return null; const acc=isAcc();
+    let p=Number(s[2]||0), w=[4,6], comm=false;
+    if(B.craft&&CRAFT[B.craft]){
+      const cm=craftMeta(B.craft);
+      p+=acc?Math.round(cm.price*cm.acc_multiplier):cm.price;
+      w=cm.weeks.slice();
+      if(cm.triggers_commission) comm=true;
+    }
+    if(B.custom){p+=Number(ART_OPT.custom_price??ADDON.custom??0); const ew=Number(ART_OPT.custom_extra_weeks??2); w=[w[0]+ew,w[1]+ew]; comm=true;}
+    else if(B.art&&B.craft){const ao=artFind(B.craft,B.art); if(ao&&ao.price) p+=Number(ao.price);}
+    if(B.colour==="__custom__"||B.colour==="Custom"){const cw=Number(COL_OPT.custom_extra_weeks??1); w=[w[0]+cw,w[1]+cw]; comm=true;}
+    if(B.initials&&PERS.initials_enabled!==false) p+=Number(PERS.initials_price??ADDON.initials??0);
+    if(B.gold&&PERS.gold_enabled!==false) p+=Number(PERS.gold_price??ADDON.gold??0);
+    if(B.nails&&!acc&&PERS.nails_enabled!==false) p+=Number(PERS.nails_price??ADDON.nails??0);
+    if(p>=TM.threshold) comm=true;
+    return {price:p,weeks:w,commission:comm};
+  };
+  const customColLabel=()=>COL_OPT.custom_label||"Custom";
+  const isCustomCol=()=>B.colour==="__custom__"||B.colour==="Custom"||(B.colour&&B.colour===customColLabel()&&!COLOURS[B.colour]);
+  const prevColour=()=> B.colour&&!isCustomCol()?B.colour:(/^#?[0-9a-f]{6}$/i.test(B.hex)?(B.hex[0]==="#"?B.hex:"#"+B.hex):"Oxblood");
   const shareUrl=()=>location.origin+url("bespoke/build")+"?b="+btoa(unescape(encodeURIComponent(JSON.stringify(B))));
-  const msg=()=>{const e=est()||{price:0};return "Hello Tōramally, I am building a pair:\n"+[["Silhouette",B.sil],["Colour",B.colour==="Custom"?"Custom "+B.hex:B.colour],["Craft",B.craft&&craftOf(B.craft).name],["Artwork",B.custom?"My own artwork":B.art],["Initials",B.initials&&(B.initials+(B.gold?" in gold":""))],["Brass nails",B.nails?"Yes":""],["Size",B.size]].filter(r=>r[1]).map(r=>r.join(": ")).join("\n")+(e.price?"\nEstimated: "+money(e.price):"")+"\n"+shareUrl()};
+  const artLabel=()=>{
+    if(B.custom) return ART_OPT.custom_label||"Your own";
+    const found=B.craft?artFind(B.craft,B.art):null;
+    return found?found.label:(B.art||"");
+  };
+  const msg=()=>{const e=est()||{price:0};return "Hello Tōramally, I am building a pair:\n"+[["Silhouette",B.sil],["Colour",isCustomCol()?(customColLabel()+" "+B.hex):B.colour],["Craft",B.craft&&craftMeta(B.craft).name],["Artwork",artLabel()],["Initials",B.initials&&(B.initials+(B.gold?" in gold":""))],["Brass nails",B.nails?"Yes":""],["Size",B.size]].filter(r=>r[1]).map(r=>r.join(": ")).join("\n")+(e.price?"\nEstimated: "+money(e.price):"")+"\n"+shareUrl()};
   const save=()=>store.set("build",B);
-  const preview=()=>{$("[data-prev]").innerHTML=D.shoeSVG({shape:shape(),colour:prevColour(),craft:B.craft||"patina",art:B.art==="lattice"?"":B.art,initials:B.initials,gold:B.gold,nails:B.nails,alt:"Preview of your pair"})};
+  const preview=()=>{
+    const foundArt=B.craft?artFind(B.craft,B.art):null;
+    const motif=foundArt?(foundArt.motif||foundArt.key):(B.art==="lattice"?"":B.art);
+    $("[data-prev]").innerHTML=D.shoeSVG({shape:shape(),colour:prevColour(),craft:B.craft||"patina",art:motif,initials:B.initials,gold:B.gold,nails:B.nails,alt:"Preview of your pair"});
+  };
   const uploadField=()=>`<div class="field"><span>Reference</span><div class="upload"><input type="file" id="bup" accept=".jpg,.jpeg,.png,.pdf" multiple data-upload><label class="btn ghost" for="bup">Upload ref. Image</label><span class="small muted" data-upnames>${FILES.map(f=>esc(f.name)).join(", ")}</span></div><div class="err" data-uperr></div></div>`;
   const draw=()=>{
-    const e=est(), s=B.step, acc=isAcc(); preview();
-    $("[data-prog]").innerHTML=STEPS.map((x,i)=>`${i?"<span></span>":""}<b class="${i<s?"done":i===s?"now":""}" title="${x}"></b>`).join("");
-    const nav=(ok=true)=>`<div class="row" style="justify-content:space-between;margin-top:24px"><button class="btn ghost" data-back ${s===0?"disabled":""}>Back</button><button class="btn" data-next ${ok?"":"disabled"}>Continue</button></div>`;
-    const rows=[["Silhouette",B.sil],["Colour",B.colour==="Custom"?`Custom ${B.hex}`:B.colour],["Craft",B.craft&&craftOf(B.craft).name],["Artwork",B.custom?"Your own artwork":(ART[B.craft]||[]).find(a=>a[0]===B.art)?.[1]],["Initials",B.initials&&`${B.initials}${B.gold?", gold":""}, ${B.place}`],["Brass nails",B.nails&&"Yes"],["Size",B.size]].filter(r=>r[1]);
-    const summ=`<div class="acc" style="margin-top:24px"><details><summary>Your Tōramally${e?` <span class="price" style="font-size:16px;margin-left:auto;margin-right:12px">Estimated ${moneyHTML(e.price)}</span>`:""}</summary><div class="in summary"><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")||"<dt>Nothing chosen yet</dt><dd></dd>"}</dl><div style="margin-top:12px"><a class="tlink wa" target="_blank" rel="noopener" href="${waLink(msg())}">${WA_ICON}Discuss your commission</a></div></div></details></div>`;
-    let h=`<p class="label brass">Step ${s+1} of 7</p><h1 class="h2" style="margin:6px 0 20px">${["Choose a silhouette","Choose a colour","Choose a craft","Choose the artwork","Add your mark","Your size","Your Tōramally"][s]}</h1>`;
-    if(s===0) h+=`<div class="opts">${SIL.map(([n,sh,pr])=>`<button class="opt" data-pick="sil" data-v="${n}" aria-pressed="${B.sil===n}">${D.shoeSVG({shape:sh,colour:COLOURS[B.colour]?B.colour:"Cognac",craft:"patina"})}<span class="t">${n}</span><span class="s">from ${moneyHTML(pr+2000)}</span></button>`).join("")}</div>${nav(!!B.sil)}`;
-    if(s===1) h+=`<div class="opts" style="grid-template-columns:repeat(3,1fr)">${[...Object.keys(COLOURS),"Custom"].map(n=>`<button class="opt" data-pick="colour" data-v="${n}" aria-pressed="${B.colour===n}"><span class="rect-sw" style="background:${COLOURS[n]||"repeating-linear-gradient(45deg,#e6dcc6 0 6px,#d6c7a8 6px 12px)"}">${COLOURS[n]?D.macroSVG("patina",n):""}</span><span class="s" style="color:var(--charcoal)">${n}</span></button>`).join("")}</div>
-      ${B.colour==="Custom"?`<div style="margin-top:16px"><label class="field"><span>Colour code or description</span><input data-hex value="${esc(B.hex)}" placeholder="#3A5F4B, or 'the green of old bottle glass'"></label>${uploadField()}<p class="small muted">We reply with a photograph of a real swatch for your approval.</p></div>`:""}${nav(!!B.colour)}`;
-    if(s===2) h+=`<div class="opts">${Object.keys(CRAFT).map(k=>`<button class="opt" data-pick="craft" data-v="${k}" aria-pressed="${B.craft===k}"><span style="aspect-ratio:1;display:block;overflow:hidden">${D.macroSVG(k,COLOURS[B.colour]?B.colour:D.CRAFT_COLOUR[k])}</span><span class="t">${craftOf(k).name}</span><span class="s">${craftOf(k).scale}. +${moneyHTML(acc?Math.round(CRAFT[k][0]*.5):CRAFT[k][0])}</span></button>`).join("")}</div><p class="small muted" style="margin-top:12px">${B.craft?esc(craftOf(B.craft).what):"Velvet is a separate everyday line and is not built here."}</p>${nav(!!B.craft)}`;
-    if(s===3){ if(!ART[B.craft]) h+=`<p>${esc(craftOf(B.craft||"patina").name)} carries no artwork. The colour is the art. Continue to add your mark.</p>${nav(true)}`;
-      else h+=`<div class="opts">${ART[B.craft].map(([k,t])=>`<button class="opt" data-pick="art" data-v="${k}" aria-pressed="${!B.custom&&B.art===k}"><span class="t">${t}</span><span class="s">House ${B.craft==="scarring"?"pattern":"design"}. Included.</span></button>`).join("")}<button class="opt" data-pick="art" data-v="__custom" aria-pressed="${B.custom}"><span class="t">Your own</span><span class="s">Sketch, pattern or inspiration. +${moneyHTML(ADDON.custom)}, proof before making.</span></button></div>
-        ${B.custom?`<div style="margin-top:16px">${uploadField()}<label class="field"><span>Describe the artwork</span><textarea data-notes>${esc(B.notes)}</textarea></label></div>`:""}${nav(!!(B.art||B.custom))}`; }
-    if(s===4) h+=`<label class="field"><span>Initials (up to three letters)</span><input data-init maxlength="3" value="${esc(B.initials)}" autocomplete="off"><div class="err">Letters A to Z only.</div></label>
-      ${acc?"":`<div class="field"><span>Placement</span><div class="toggle" role="group">${["Heel","Insole","Tongue"].map(p=>`<button type="button" data-place="${p}" aria-pressed="${B.place===p}">${p}</button>`).join("")}</div></div>`}
-      <label class="row" style="padding:10px 0;border-top:1px solid var(--line)"><input type="checkbox" data-gold ${B.gold?"checked":""} style="accent-color:var(--green-900);width:18px;height:18px"> Gold initials <span class="small muted">+${moneyHTML(ADDON.gold)}</span></label>
-      ${acc?"":`<label class="row" style="padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><input type="checkbox" data-nails ${B.nails?"checked":""} style="accent-color:var(--green-900);width:18px;height:18px"> Brass nail monogram on the sole <span class="small muted">+${moneyHTML(ADDON.nails)}</span></label>`}
-      <p class="small muted" style="margin-top:12px">Initials add ${moneyHTML(ADDON.initials)}. Leave blank for none.</p>${nav(true)}`;
-    if(s===5){ if(shape()==="wallet") h+=`<p>Wallets are one size.</p>${nav(true)}`;
-      else if(shape()==="belt") h+=`<label class="field" id="bSizeF"><span>Waist</span><select data-size><option value=""></option>${["80 cm","85 cm","90 cm","95 cm","100 cm","105 cm","110 cm"].map(v=>`<option ${B.size===v?"selected":""}>${v}</option>`).join("")}</select><div class="err">Please choose a size.</div></label>${nav(true)}`;
-      else { const opts=[]; for(let n=5;n<=12;n+=.5)opts.push("UK "+n);
-        h+=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="label">Size</span><div class="toggle" role="group" aria-label="Size system">${["India","UK","EU","US"].map(x=>`<button type="button" data-sys="${x}" aria-pressed="${SIZESYS===x}">${x}</button>`).join("")}</div></div>
-        <div class="field" id="bSizeF"><select data-size aria-label="Size"><option value=""></option>${opts.map(u=>`<option value="${u}" ${B.size===u?"selected":""}>${sizeLabel(u,SIZESYS,false)}</option>`).join("")}</select><div class="err">Please choose a size.</div></div>
-        <div class="row small"><a href="${url("size-guide")}">Find your size</a><a class="tlink wa" target="_blank" rel="noopener" href="${waLink("Hello Tōramally, I am building a pair and need help with my size.")}">${WA_ICON}Help me find my size</a></div>${nav(true)}`; } }
+    const e=est(), s=B.step, acc=isAcc(), stepPos=Math.max(0,ENABLED_STEPS.indexOf(s)), meta=STEPS_META[s]||{};
+    preview();
+    $("[data-prog]").innerHTML=ENABLED_STEPS.map((idx,pos)=>`${pos?"<span></span>":""}<b class="${pos<stepPos?"done":pos===stepPos?"now":""}" title="${esc(STEPS_META[idx]?.label||"")}"></b>`).join("");
+    const prevIdx=stepPos>0?ENABLED_STEPS[stepPos-1]:null;
+    const nextIdx=stepPos<ENABLED_STEPS.length-1?ENABLED_STEPS[stepPos+1]:null;
+    const nav=(ok=true)=>`<div class="row" style="justify-content:space-between;margin-top:24px"><button class="btn ghost" data-back ${prevIdx===null?"disabled":""}>Back</button><button class="btn" data-next ${ok?"":"disabled"}>Continue</button></div>`;
+    const rows=[["Silhouette",B.sil],["Colour",isCustomCol()?`${customColLabel()} ${B.hex}`:B.colour],["Craft",B.craft&&craftMeta(B.craft).name],["Artwork",B.custom?(ART_OPT.custom_label||"Your own"):artLabel()],["Initials",B.initials&&`${B.initials}${B.gold?", gold":""}, ${B.place}`],["Brass nails",B.nails&&"Yes"],["Size",B.size]].filter(r=>r[1]);
+    const summ=`<div class="acc" style="margin-top:24px"><details><summary>Your Tōramally${e?` <span class="price" style="font-size:16px;margin-left:auto;margin-right:12px">Estimated ${moneyHTML(e.price)}</span>`:""}</summary><div class="in summary"><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")||"<dt>Nothing chosen yet</dt><dd></dd>"}</dl>${REV.allow_whatsapp!==false?`<div style="margin-top:12px"><a class="tlink wa" target="_blank" rel="noopener" href="${waLink(msg())}">${WA_ICON}Discuss your commission</a></div>`:""}</div></details></div>`;
+    let h=`<p class="label brass">Step ${stepPos+1} of ${ENABLED_STEPS.length}</p><h1 class="h2" style="margin:6px 0 ${meta.subtitle?"8px":"20px"}">${esc(meta.title||"")}</h1>${meta.subtitle?`<p class="small muted" style="margin:0 0 20px">${esc(meta.subtitle)}</p>`:""}`;
+    if(s===0){
+      const previewCol=COLOURS[B.colour]?B.colour:(COLOURS.Cognac?"Cognac":Object.keys(COLOURS)[0]||"Cognac");
+      const craftEnabled=ENABLED_STEPS.includes(2);
+      h+=`<div class="opts">${SIL.map(([n,sh,pr,isA,img])=>{
+        const fromPr=Number(pr)+(craftEnabled?minCraftPrice(!!isA):0);
+        const thumb=img?`<img src="${esc(img)}" alt="${esc(n)}" style="width:100%;aspect-ratio:400/240;object-fit:contain;display:block">`:D.shoeSVG({shape:sh,colour:previewCol,craft:"patina"});
+        return `<button class="opt" data-pick="sil" data-v="${esc(n)}" aria-pressed="${B.sil===n}">${thumb}<span class="t">${esc(n)}</span><span class="s">from ${moneyHTML(fromPr)}</span></button>`;
+      }).join("")}</div>${nav(!!B.sil)}`;
+    }
+    if(s===1){
+      const colNames=Object.keys(COLOURS);
+      const customItem=COL_OPT.allow_custom!==false?["__custom__"]:[];
+      h+=`<div class="opts" style="grid-template-columns:repeat(3,1fr)">${[...colNames,...customItem].map(n=>{
+        const isC=n==="__custom__";
+        const label=isC?customColLabel():n;
+        const pressed=isC?isCustomCol():(B.colour===n);
+        const bg=isC?"repeating-linear-gradient(45deg,#e6dcc6 0 6px,#d6c7a8 6px 12px)":COLOURS[n];
+        return `<button class="opt" data-pick="colour" data-v="${esc(n)}" aria-pressed="${pressed}"><span class="rect-sw" style="background:${bg}">${isC?"":D.macroSVG("patina",n)}</span><span class="s" style="color:var(--charcoal)">${esc(label)}</span></button>`;
+      }).join("")}</div>
+      ${isCustomCol()&&COL_OPT.allow_custom!==false?`<div style="margin-top:16px"><label class="field"><span>Colour code or description</span><input data-hex value="${esc(B.hex)}" placeholder="${esc(COL_OPT.custom_placeholder||"")}"></label>${uploadField()}${COL_OPT.custom_note?`<p class="small muted">${esc(COL_OPT.custom_note)}</p>`:""}</div>`:""}${nav(!!B.colour)}`;
+    }
+    if(s===2){
+      h+=`<div class="opts">${craftKeys().map(k=>{
+        const cm=craftMeta(k), addPr=acc?Math.round(cm.price*cm.acc_multiplier):cm.price;
+        const macCol=COLOURS[B.colour]?B.colour:cm.macro_colour;
+        return `<button class="opt" data-pick="craft" data-v="${esc(k)}" aria-pressed="${B.craft===k}"><span style="aspect-ratio:1;display:block;overflow:hidden">${D.macroSVG(k,macCol)}</span><span class="t">${esc(cm.name)}</span><span class="s">${cm.scale?esc(cm.scale)+". ":""}+${moneyHTML(addPr)}</span></button>`;
+      }).join("")}</div><p class="small muted" style="margin-top:12px">${B.craft?esc(craftMeta(B.craft).what):"Velvet is a separate everyday line and is not built here."}</p>${nav(!!B.craft)}`;
+    }
+    if(s===3){
+      const craftArts=artListFor(B.craft);
+      if(!craftArts.length){
+        const note=(ART_OPT.no_artwork_note||"{craft} carries no artwork. The colour is the art. Continue to add your mark.").replace("{craft}",craftMeta(B.craft||"patina").name);
+        h+=`<p>${esc(note)}</p>${nav(true)}`;
+      } else {
+        const cmName=craftMeta(B.craft||"patina").name;
+        h+=`<div class="opts">${craftArts.map(a=>{
+          const sub=a.subtitle?esc(a.subtitle):`House ${B.craft==="scarring"?"pattern":"design"}. ${a.price>0?"+"+moneyHTML(Number(a.price)):"Included."}`;
+          const imgHtml=a.image?`<img src="${esc(a.image)}" alt="${esc(a.label)}" style="width:100%;aspect-ratio:4/3;object-fit:contain;margin-bottom:6px;display:block">`:``;
+          return `<button class="opt" data-pick="art" data-v="${esc(a.key)}" aria-pressed="${!B.custom&&B.art===a.key}">${imgHtml}<span class="t">${esc(a.label)}</span><span class="s">${sub}</span></button>`;
+        }).join("")}${ART_OPT.allow_custom!==false?`<button class="opt" data-pick="art" data-v="__custom" aria-pressed="${B.custom}"><span class="t">${esc(ART_OPT.custom_label||"Your own")}</span><span class="s">${esc(ART_OPT.custom_sub||"Sketch, pattern or inspiration.")} +${moneyHTML(Number(ART_OPT.custom_price??ADDON.custom??0))}, proof before making.</span></button>`:""}</div>
+        ${B.custom?`<div style="margin-top:16px">${uploadField()}<label class="field"><span>Describe the artwork</span><textarea data-notes>${esc(B.notes)}</textarea></label></div>`:""}${nav(!!(B.art||B.custom||!craftArts.length))}`;
+      }
+    }
+    if(s===4){
+      const maxLen=Number(PERS.initials_max_length||3);
+      const places=(PERS.placements&&PERS.placements.length)?PERS.placements:["Heel","Insole","Tongue"];
+      if(PERS.initials_enabled!==false){
+        h+=`<label class="field"><span>Initials (up to ${maxLen} letters)</span><input data-init maxlength="${maxLen}" value="${esc(B.initials)}" autocomplete="off"><div class="err">Letters A to Z only.</div></label>
+        ${acc?"":`<div class="field"><span>Placement</span><div class="toggle" role="group">${places.map(p=>`<button type="button" data-place="${esc(p)}" aria-pressed="${B.place===p}">${esc(p)}</button>`).join("")}</div></div>`}`;
+      }
+      if(PERS.gold_enabled!==false){
+        h+=`<label class="row" style="padding:10px 0;border-top:1px solid var(--line)"><input type="checkbox" data-gold ${B.gold?"checked":""} style="accent-color:var(--green-900);width:18px;height:18px"> ${esc(PERS.gold_label||"Gold initials")} <span class="small muted">+${moneyHTML(Number(PERS.gold_price??ADDON.gold??0))}</span></label>`;
+      }
+      if(PERS.nails_enabled!==false && !acc){
+        h+=`<label class="row" style="padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><input type="checkbox" data-nails ${B.nails?"checked":""} style="accent-color:var(--green-900);width:18px;height:18px"> ${esc(PERS.nails_label||"Brass nail monogram on the sole")} <span class="small muted">+${moneyHTML(Number(PERS.nails_price??ADDON.nails??0))}</span></label>`;
+      }
+      if(PERS.initials_enabled!==false){
+        h+=`<p class="small muted" style="margin-top:12px">${PERS.note?esc(PERS.note):`Initials add ${moneyHTML(Number(PERS.initials_price??ADDON.initials??0))}. Leave blank for none.`}</p>`;
+      }
+      h+=nav(true);
+    }
+    if(s===5){
+      if(shape()==="wallet") h+=`<p>${esc(SIZING.wallet_note||"Wallets are one size.")}</p>${nav(true)}`;
+      else if(shape()==="belt"){
+        const bSizes=(SIZING.belt_sizes&&SIZING.belt_sizes.length)?SIZING.belt_sizes:["80 cm","85 cm","90 cm","95 cm","100 cm","105 cm","110 cm"];
+        h+=`<label class="field" id="bSizeF"><span>Waist</span><select data-size><option value=""></option>${bSizes.map(v=>`<option ${B.size===v?"selected":""}>${esc(v)}</option>`).join("")}</select><div class="err">Please choose a size.</div></label>${nav(true)}`;
+      } else {
+        const opts=[]; const uMin=Number(SIZING.uk_min??5), uMax=Number(SIZING.uk_max??12), uStep=Number(SIZING.uk_step??.5)||.5;
+        for(let n=uMin;n<=uMax+0.001;n+=uStep) opts.push("UK "+Number(n.toFixed(1)));
+        const systems=(SIZING.systems&&SIZING.systems.length)?SIZING.systems:["India","UK","EU","US"];
+        h+=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="label">Size</span><div class="toggle" role="group" aria-label="Size system">${systems.map(x=>`<button type="button" data-sys="${esc(x)}" aria-pressed="${SIZESYS===x}">${esc(x)}</button>`).join("")}</div></div>
+        <div class="field" id="bSizeF"><select data-size aria-label="Size"><option value=""></option>${opts.map(u=>`<option value="${esc(u)}" ${B.size===u?"selected":""}>${sizeLabel(u,SIZESYS,false)}</option>`).join("")}</select><div class="err">Please choose a size.</div></div>
+        <div class="row small"><a href="${url("size-guide")}">Find your size</a><a class="tlink wa" target="_blank" rel="noopener" href="${waLink("Hello Tōramally, I am building a pair and need help with my size.")}">${WA_ICON}Help me find my size</a></div>${nav(true)}`;
+      }
+    }
     if(s===6){
-      h+=`<div class="summary"><dl>${[["Silhouette",B.sil],["Colour",B.colour==="Custom"?`Custom ${B.hex}`:B.colour],["Craft",craftOf(B.craft||"patina").name],["Artwork",B.custom?"Your own artwork, proof before making":((ART[B.craft]||[]).find(a=>a[0]===B.art)||[,"None"])[1]],["Initials",B.initials?`${B.initials}${B.gold?", gold":""}${acc?"":", "+B.place}`:"None"],["Brass nails",B.nails?"Yes":"No"],["Size",B.size||(shape()==="wallet"?"One size":"To confirm")]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
-      <div class="est"><span class="label">Estimated</span><span class="price" style="font-size:24px">${moneyHTML(e.price)}</span></div>
-      <p class="small">Estimated delivery: ${e.weeks[0]} to ${e.weeks[1]} weeks from ${e.commission?"your approval of the design proof":"order"}.</p>
-      ${e.commission?`<p class="small muted">Custom work is quoted by the house after a short conversation. The estimate becomes final once confirmed.</p>
+      const revRows=[];
+      revRows.push(["Silhouette",B.sil]);
+      if(ENABLED_STEPS.includes(1)) revRows.push(["Colour",isCustomCol()?`${customColLabel()} ${B.hex}`:B.colour]);
+      if(ENABLED_STEPS.includes(2)) revRows.push(["Craft",craftMeta(B.craft||"patina").name]);
+      if(ENABLED_STEPS.includes(3)) revRows.push(["Artwork",B.custom?`${ART_OPT.custom_label||"Your own"}, proof before making`:(artLabel()||"None")]);
+      if(ENABLED_STEPS.includes(4)) revRows.push(["Initials",B.initials?`${B.initials}${B.gold?", gold":""}${acc?"":", "+B.place}`:"None"]);
+      if(ENABLED_STEPS.includes(4)&&!acc&&PERS.nails_enabled!==false) revRows.push(["Brass nails",B.nails?"Yes":"No"]);
+      if(ENABLED_STEPS.includes(5)) revRows.push(["Size",B.size||(shape()==="wallet"?"One size":"To confirm")]);
+      h+=`<div class="summary"><dl>${revRows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
+      <div class="est"><span class="label">Estimated</span><span class="price" style="font-size:24px">${moneyHTML(e?e.price:0)}</span></div>
+      ${e?`<p class="small">Estimated delivery: ${e.weeks[0]} to ${e.weeks[1]} weeks from ${e.commission?"your approval of the design proof":"order"}.</p>`:""}
+      ${e&&e.commission?`<p class="small muted">${esc(REV.commission_note||"Custom work is quoted by the house after a short conversation. The estimate becomes final once confirmed.")}</p>
         <label class="field"><span>Name</span><input data-cn autocomplete="name"><div class="err">Please add your name.</div></label>
         <label class="field"><span>Email or WhatsApp number</span><input data-cc autocomplete="email"><div class="err">Please add a way to reach you.</div></label>`:""}
-      <button class="btn full" data-finish>${e.commission?"Commission this pair":"Add to Bag"}</button>
+      <button class="btn full" data-finish>${esc(e&&e.commission?(REV.commission_cta||"Commission this pair"):(REV.bag_cta||"Add to Bag"))}</button>
       <div class="notice ok" data-bdone hidden tabindex="-1" style="margin-top:16px"></div>
-      <div class="row" style="justify-content:space-between;margin-top:14px"><button class="tlink" data-back>Back</button><button class="tlink" data-share>Copy link to this design</button><button class="tlink" data-reset>Start again</button></div>`; }
+      <div class="row" style="justify-content:space-between;margin-top:14px"><button class="tlink" data-back>Back</button>${REV.allow_share!==false?`<button class="tlink" data-share>Copy link to this design</button>`:""}<button class="tlink" data-reset>Start again</button></div>`;
+    }
     $("[data-stepbody]").innerHTML=h+(s<6?summ:""); bind(); save();
   };
   const bind=()=>{
     $$("[data-pick]").forEach(b=>b.onclick=()=>{const k=b.dataset.pick,v=b.dataset.v;
       if(k==="art"){ if(v==="__custom"){B.custom=true;B.art=""} else {B.custom=false;B.art=v} }
-      else { B[k]=v; if(k==="craft"){B.art=(ART[v]||[[""]])[0][0];B.custom=false} }
+      else if(k==="colour"){ B.colour=v==="__custom__"?"Custom":v; }
+      else { B[k]=v; if(k==="craft"){const al=artListFor(v);B.art=al.length?al[0].key:"";B.custom=false} }
       draw(); });
     const nx=$("[data-next]"); if(nx)nx.onclick=()=>{
       if(B.step===5&&shape()!=="wallet"&&!B.size){$("#bSizeF").classList.add("bad");$("[data-size]").focus();return}
-      track("builder_step_complete",{step:STEPS[B.step]}); B.step=Math.min(6,B.step+1); draw(); $("[data-stepbody]").scrollIntoView({block:"nearest"}) };
-    $$("[data-back]").forEach(b=>b.onclick=()=>{B.step=Math.max(0,B.step-1);draw()});
+      track("builder_step_complete",{step:STEPS_META[B.step]?.label||""});
+      const pos=ENABLED_STEPS.indexOf(B.step);
+      B.step=(pos>=0&&pos<ENABLED_STEPS.length-1)?ENABLED_STEPS[pos+1]:6;
+      draw(); $("[data-stepbody]").scrollIntoView({block:"nearest"});
+    };
+    $$("[data-back]").forEach(b=>b.onclick=()=>{
+      const pos=ENABLED_STEPS.indexOf(B.step);
+      B.step=pos>0?ENABLED_STEPS[pos-1]:(ENABLED_STEPS[0]||0);
+      draw();
+    });
     const hx=$("[data-hex]"); if(hx)hx.oninput=()=>{B.hex=hx.value;save();preview()};
     const nt=$("[data-notes]"); if(nt)nt.oninput=()=>{B.notes=nt.value;save()};
     const it=$("[data-init]"); if(it)it.oninput=()=>{const ok=/^[A-Za-z]*$/.test(it.value);it.closest(".field").classList.toggle("bad",!ok);if(ok){B.initials=it.value.toUpperCase();it.value=B.initials;save();preview()}};
@@ -494,15 +630,15 @@ if(BR){
     const rs=$("[data-reset]"); if(rs)rs.onclick=()=>{B=def();FILES=[];draw()};
     const fin=$("[data-finish]"); if(fin)fin.onclick=async()=>{
       const e=est();
-      if(e.commission){ const nm=$("[data-cn]"),cc=$("[data-cc]"); let bad=false; [nm,cc].forEach(i=>{const x=!i.value.trim();i.closest(".field").classList.toggle("bad",x);bad=bad||x}); if(bad){(!nm.value.trim()?nm:cc).focus();return}
+      if(e&&e.commission){ const nm=$("[data-cn]"),cc=$("[data-cc]"); let bad=false; [nm,cc].forEach(i=>{const x=!i.value.trim();i.closest(".field").classList.toggle("bad",x);bad=bad||x}); if(bad){(!nm.value.trim()?nm:cc).focus();return}
         if(fin.disabled)return; fin.disabled=true; track("commission_submit",{value:e.price});
         const fd=new FormData(); fd.set("name",nm.value); fd.set("contact",cc.value); fd.set("build",JSON.stringify(B)); fd.set("estimate",e.price);
         FILES.forEach(f=>fd.append("files[]",f));
         const j=await postForm("commission",fd); fin.disabled=false;
         const box=$("[data-bdone]"); if(j.ok){box.textContent=j.message;box.hidden=false;box.focus();FILES=[];} else toast(j.error||"Please try again.");
       } else {
-        bagAdd({key:"build-"+Date.now(),name:`Your ${B.sil}`,colour:B.colour,size:B.size,price:e.price,shape:shape(),craft:B.craft||"patina",art:B.art,initials:B.initials,gold:B.gold,custom:true,
-          detail:[craftOf(B.craft||"patina").name,B.initials&&`initials ${B.initials}`].filter(Boolean).join(", "),note:`Made to Order, ${e.weeks[0]} to ${e.weeks[1]} weeks`});
+        bagAdd({key:"build-"+Date.now(),name:`Your ${B.sil}`,colour:B.colour||"Custom",size:B.size||"Standard",price:e?e.price:0,shape:shape(),craft:B.craft||"patina",art:B.art,initials:B.initials,gold:B.gold,custom:true,
+          detail:[B.craft?craftMeta(B.craft).name:"",B.initials&&`initials ${B.initials}`].filter(Boolean).join(", "),note:`Made to Order, ${e?e.weeks[0]:4} to ${e?e.weeks[1]:6} weeks`});
       }
     };
   };

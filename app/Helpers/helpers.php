@@ -80,10 +80,10 @@ if (!function_exists('client_ip')) {
 }
 
 if (!function_exists('crafts')) {
-    function crafts(): array
+    function crafts(bool $fresh = false): array
     {
         static $c = null;
-        if ($c === null) {
+        if ($fresh || $c === null) {
             $c = Collection::crafts()->map(fn($item) => $item->toArray())->all();
         }
         return $c;
@@ -120,9 +120,25 @@ if (!function_exists('craft_index')) {
     }
 }
 
+if (!function_exists('craft_visuals')) {
+    function craft_visuals(): array
+    {
+        $raw = setting('craft_visuals_json', '');
+        if (!$raw) {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+}
+
 if (!function_exists('craft_colour')) {
     function craft_colour(string $slug): string
     {
+        $vis = craft_visuals();
+        if (!empty($vis[$slug]['colour'])) {
+            return (string) $vis[$slug]['colour'];
+        }
         return [
             'velvet' => 'Forest Green',
             'patina' => 'Cognac',
@@ -132,6 +148,19 @@ if (!function_exists('craft_colour')) {
             'carving' => 'Tobacco',
             'bespoke' => 'Black'
         ][$slug] ?? 'Oxblood';
+    }
+}
+
+if (!function_exists('craft_visual_slot')) {
+    function craft_visual_slot(string $slug, string $alt = ''): string
+    {
+        $vis = craft_visuals()[$slug] ?? [];
+        $label = $alt ?: ((craft_by_slug($slug)['name'] ?? $slug) . ' craft');
+        if (!empty($vis['image'])) {
+            return '<img src="' . e(asset($vis['image'])) . '" alt="' . e($label) . '" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">';
+        }
+        $macroStyle = !empty($vis['macro_style']) ? (string) $vis['macro_style'] : $slug;
+        return macro_slot($macroStyle, craft_colour($slug), $label);
     }
 }
 
@@ -468,5 +497,268 @@ if (!function_exists('search_site')) {
             }
         }
         return array_map(fn($a) => array_slice($a, 0, 6), $res);
+    }
+}
+
+if (!function_exists('bespoke_builder_shapes')) {
+    function bespoke_builder_shapes(): array
+    {
+        return [
+            'loafer'   => 'Belgian Loafer',
+            'penny'    => 'Penny Loafer',
+            'mule'     => 'Mule',
+            'oxford'   => 'Oxford',
+            'wholecut' => 'Wholecut Oxford',
+            'derby'    => 'Derby',
+            'adelaide' => 'Adelaide Oxford',
+            'slipper'  => 'House Slipper',
+            'flat'     => 'Ballet Flat',
+            'heel'     => 'Heeled Shoe',
+            'belt'     => 'Belt',
+            'wallet'   => 'Wallet',
+            'pebble'   => 'Pebble / Keepsake',
+        ];
+    }
+}
+
+if (!function_exists('bespoke_builder_art_motifs')) {
+    function bespoke_builder_art_motifs(): array
+    {
+        return [
+            'lattice'   => 'House lattice (Scarring pattern)',
+            'botanical' => 'Botanical border',
+            'peacock'   => 'Peacock',
+            'mahi'      => 'The house fish (Mahi)',
+            'mandala'   => 'Mandala',
+            'snake'     => 'Serpent',
+            'none'      => 'None / Custom uploaded thumbnail',
+        ];
+    }
+}
+
+if (!function_exists('bespoke_builder_defaults')) {
+    function bespoke_builder_defaults(): array
+    {
+        $craftDescriptions = [];
+        foreach (crafts() as $c) {
+            $craftDescriptions[$c['slug']] = [
+                'name'  => $c['name'],
+                'scale' => $c['scale_word'] ?? '',
+                'what'  => $c['description'] ?? '',
+            ];
+        }
+
+        return [
+            'steps' => [
+                ['key' => 'silhouette', 'label' => 'Silhouette',  'title' => 'Choose a silhouette', 'subtitle' => '', 'enabled' => true],
+                ['key' => 'colour',     'label' => 'Colour',      'title' => 'Choose a colour',     'subtitle' => '', 'enabled' => true],
+                ['key' => 'craft',      'label' => 'Craft',       'title' => 'Choose a craft',      'subtitle' => '', 'enabled' => true],
+                ['key' => 'artwork',    'label' => 'Artwork',     'title' => 'Choose the artwork',  'subtitle' => '', 'enabled' => true],
+                ['key' => 'personalise','label' => 'Personalise', 'title' => 'Add your mark',       'subtitle' => '', 'enabled' => true],
+                ['key' => 'size',       'label' => 'Size',        'title' => 'Your size',           'subtitle' => '', 'enabled' => true],
+                ['key' => 'review',     'label' => 'Review',      'title' => 'Your Tōramally',      'subtitle' => '', 'enabled' => true],
+            ],
+            'silhouettes' => [
+                ['name' => 'Belgian loafer',  'shape' => 'loafer',   'price' => 16000, 'is_accessory' => false, 'image' => '', 'active' => true, 'sort' => 10],
+                ['name' => 'Penny loafer',    'shape' => 'penny',    'price' => 17000, 'is_accessory' => false, 'image' => '', 'active' => true, 'sort' => 20],
+                ['name' => 'Mule',            'shape' => 'mule',     'price' => 14000, 'is_accessory' => false, 'image' => '', 'active' => true, 'sort' => 30],
+                ['name' => 'Oxford',          'shape' => 'oxford',   'price' => 24000, 'is_accessory' => false, 'image' => '', 'active' => true, 'sort' => 40],
+                ['name' => 'Wholecut Oxford', 'shape' => 'wholecut', 'price' => 25000, 'is_accessory' => false, 'image' => '', 'active' => true, 'sort' => 50],
+                ['name' => 'Derby',           'shape' => 'derby',    'price' => 23000, 'is_accessory' => false, 'image' => '', 'active' => true, 'sort' => 60],
+                ['name' => 'Adelaide Oxford', 'shape' => 'adelaide', 'price' => 24000, 'is_accessory' => false, 'image' => '', 'active' => true, 'sort' => 70],
+                ['name' => 'Belt',            'shape' => 'belt',     'price' => 7000,  'is_accessory' => true,  'image' => '', 'active' => true, 'sort' => 80],
+                ['name' => 'Wallet',          'shape' => 'wallet',   'price' => 5000,  'is_accessory' => true,  'image' => '', 'active' => true, 'sort' => 90],
+            ],
+            'colours' => [
+                ['name' => 'Black',        'hex' => '#1f1c19', 'active' => true, 'sort' => 10],
+                ['name' => 'Oxblood',      'hex' => '#4b1719', 'active' => true, 'sort' => 20],
+                ['name' => 'Burgundy',     'hex' => '#5e1f2c', 'active' => true, 'sort' => 30],
+                ['name' => 'Tobacco',      'hex' => '#6a4528', 'active' => true, 'sort' => 40],
+                ['name' => 'Cognac',       'hex' => '#8f4b21', 'active' => true, 'sort' => 50],
+                ['name' => 'Dark Brown',   'hex' => '#3c2619', 'active' => true, 'sort' => 60],
+                ['name' => 'Tan',          'hex' => '#a66e3d', 'active' => true, 'sort' => 70],
+                ['name' => 'Forest Green', 'hex' => '#26412f', 'active' => true, 'sort' => 80],
+                ['name' => 'Navy',         'hex' => '#1e2b45', 'active' => true, 'sort' => 90],
+                ['name' => 'Beige',        'hex' => '#c9b28f', 'active' => true, 'sort' => 100],
+                ['name' => 'Ivory',        'hex' => '#e9e0cc', 'active' => true, 'sort' => 110],
+            ],
+            'colour_options' => [
+                'allow_custom'        => true,
+                'custom_label'        => 'Custom',
+                'custom_placeholder'  => "#3A5F4B, or 'the green of old bottle glass'",
+                'custom_note'         => 'We reply with a photograph of a real swatch for your approval.',
+                'custom_extra_weeks'  => 1,
+            ],
+            'crafts' => [
+                [
+                    'slug'                => 'patina',
+                    'name'                => $craftDescriptions['patina']['name'] ?? 'Patina',
+                    'scale'               => $craftDescriptions['patina']['scale'] ?? 'Quiet',
+                    'description'         => $craftDescriptions['patina']['what'] ?? '',
+                    'macro_colour'        => 'Cognac',
+                    'price'               => 2000,
+                    'acc_multiplier'      => 0.5,
+                    'lead_min'            => 4,
+                    'lead_max'            => 6,
+                    'triggers_commission' => false,
+                    'active'              => true,
+                    'sort'                => 10,
+                ],
+                [
+                    'slug'                => 'scarring',
+                    'name'                => $craftDescriptions['scarring']['name'] ?? 'Scarring',
+                    'scale'               => $craftDescriptions['scarring']['scale'] ?? 'Marked',
+                    'description'         => $craftDescriptions['scarring']['what'] ?? '',
+                    'macro_colour'        => 'Dark Brown',
+                    'price'               => 6000,
+                    'acc_multiplier'      => 0.5,
+                    'lead_min'            => 5,
+                    'lead_max'            => 7,
+                    'triggers_commission' => false,
+                    'active'              => true,
+                    'sort'                => 20,
+                ],
+                [
+                    'slug'                => 'miniature',
+                    'name'                => $craftDescriptions['miniature']['name'] ?? 'Miniature',
+                    'scale'               => $craftDescriptions['miniature']['scale'] ?? 'Painted',
+                    'description'         => $craftDescriptions['miniature']['what'] ?? '',
+                    'macro_colour'        => 'Oxblood',
+                    'price'               => 7000,
+                    'acc_multiplier'      => 0.5,
+                    'lead_min'            => 6,
+                    'lead_max'            => 8,
+                    'triggers_commission' => false,
+                    'active'              => true,
+                    'sort'                => 30,
+                ],
+                [
+                    'slug'                => 'tattoo',
+                    'name'                => $craftDescriptions['tattoo']['name'] ?? 'Tattoo',
+                    'scale'               => $craftDescriptions['tattoo']['scale'] ?? 'Expressive',
+                    'description'         => $craftDescriptions['tattoo']['what'] ?? '',
+                    'macro_colour'        => 'Tan',
+                    'price'               => 8000,
+                    'acc_multiplier'      => 0.5,
+                    'lead_min'            => 6,
+                    'lead_max'            => 8,
+                    'triggers_commission' => false,
+                    'active'              => true,
+                    'sort'                => 40,
+                ],
+                [
+                    'slug'                => 'carving',
+                    'name'                => $craftDescriptions['carving']['name'] ?? 'Carving',
+                    'scale'               => $craftDescriptions['carving']['scale'] ?? 'Sculpted',
+                    'description'         => $craftDescriptions['carving']['what'] ?? '',
+                    'macro_colour'        => 'Tobacco',
+                    'price'               => 45000,
+                    'acc_multiplier'      => 0.5,
+                    'lead_min'            => 10,
+                    'lead_max'            => 14,
+                    'triggers_commission' => true,
+                    'active'              => true,
+                    'sort'                => 50,
+                ],
+            ],
+            'artworks' => [
+                ['craft_slug' => 'scarring',  'key' => 'lattice',   'motif' => 'lattice',   'label' => 'House lattice',     'subtitle' => '', 'price' => 0, 'image' => '', 'active' => true, 'sort' => 10],
+                ['craft_slug' => 'miniature', 'key' => 'botanical', 'motif' => 'botanical', 'label' => 'Botanical border',  'subtitle' => '', 'price' => 0, 'image' => '', 'active' => true, 'sort' => 20],
+                ['craft_slug' => 'miniature', 'key' => 'peacock',   'motif' => 'peacock',   'label' => 'Peacock',           'subtitle' => '', 'price' => 0, 'image' => '', 'active' => true, 'sort' => 30],
+                ['craft_slug' => 'miniature', 'key' => 'mahi',      'motif' => 'mahi',      'label' => 'The house fish',    'subtitle' => '', 'price' => 0, 'image' => '', 'active' => true, 'sort' => 40],
+                ['craft_slug' => 'tattoo',    'key' => 'mandala',   'motif' => 'mandala',   'label' => 'Mandala',           'subtitle' => '', 'price' => 0, 'image' => '', 'active' => true, 'sort' => 50],
+                ['craft_slug' => 'tattoo',    'key' => 'mahi',      'motif' => 'mahi',      'label' => 'The house fish',    'subtitle' => '', 'price' => 0, 'image' => '', 'active' => true, 'sort' => 60],
+                ['craft_slug' => 'carving',   'key' => 'snake',     'motif' => 'snake',     'label' => 'Serpent',           'subtitle' => '', 'price' => 0, 'image' => '', 'active' => true, 'sort' => 70],
+            ],
+            'artwork_options' => [
+                'allow_custom'       => true,
+                'custom_label'       => 'Your own',
+                'custom_sub'         => 'Sketch, pattern or inspiration.',
+                'custom_price'       => 8000,
+                'custom_extra_weeks' => 2,
+                'no_artwork_note'    => '{craft} carries no artwork. The colour is the art. Continue to add your mark.',
+            ],
+            'personalise' => [
+                'initials_enabled'    => true,
+                'initials_price'      => 1500,
+                'initials_max_length' => 3,
+                'placements'          => ['Heel', 'Insole', 'Tongue'],
+                'gold_enabled'        => true,
+                'gold_label'          => 'Gold initials',
+                'gold_price'          => 2500,
+                'nails_enabled'       => true,
+                'nails_label'         => 'Brass nail monogram on the sole',
+                'nails_price'         => 3500,
+                'note'                => '',
+            ],
+            'sizing' => [
+                'systems'        => ['India', 'UK', 'EU', 'US'],
+                'default_system' => 'India',
+                'uk_min'         => 5,
+                'uk_max'         => 12,
+                'uk_step'        => 0.5,
+                'belt_sizes'     => ['80 cm', '85 cm', '90 cm', '95 cm', '100 cm', '105 cm', '110 cm'],
+                'wallet_note'    => 'Wallets are one size.',
+            ],
+            'review' => [
+                'preview_caption' => 'Illustration. Your pair is made by hand; a real swatch photograph and design proof follow for custom work.',
+                'commission_note' => 'Custom work is quoted by the house after a short conversation. The estimate becomes final once confirmed.',
+                'commission_cta'  => 'Commission this pair',
+                'bag_cta'         => 'Add to Bag',
+                'allow_share'     => true,
+                'allow_whatsapp'  => true,
+            ],
+        ];
+    }
+}
+
+if (!function_exists('bespoke_builder_config')) {
+    function bespoke_builder_config(): array
+    {
+        $defaults = bespoke_builder_defaults();
+        $raw = setting('bespoke_builder_json', '');
+        if (!$raw) {
+            return $defaults;
+        }
+        $saved = json_decode($raw, true);
+        if (!is_array($saved)) {
+            return $defaults;
+        }
+
+        $cfg = $defaults;
+
+        // Steps (preserve 7-step order keyed by 'key')
+        if (!empty($saved['steps']) && is_array($saved['steps'])) {
+            $savedByKey = [];
+            foreach ($saved['steps'] as $st) {
+                if (!empty($st['key'])) {
+                    $savedByKey[$st['key']] = $st;
+                }
+            }
+            foreach ($cfg['steps'] as $i => $defStep) {
+                $k = $defStep['key'];
+                if (isset($savedByKey[$k])) {
+                    $cfg['steps'][$i] = array_merge($defStep, $savedByKey[$k]);
+                }
+            }
+            // Core steps 0 (silhouette) and 6 (review) always remain enabled
+            $cfg['steps'][0]['enabled'] = true;
+            $cfg['steps'][6]['enabled'] = true;
+        }
+
+        foreach (['silhouettes', 'colours', 'crafts', 'artworks'] as $listKey) {
+            if (isset($saved[$listKey]) && is_array($saved[$listKey])) {
+                $cfg[$listKey] = $saved[$listKey];
+                usort($cfg[$listKey], fn($a, $b) => ((int) ($a['sort'] ?? 0)) <=> ((int) ($b['sort'] ?? 0)));
+            }
+        }
+
+        foreach (['colour_options', 'artwork_options', 'personalise', 'sizing', 'review'] as $objKey) {
+            if (isset($saved[$objKey]) && is_array($saved[$objKey])) {
+                $cfg[$objKey] = array_merge($defaults[$objKey], $saved[$objKey]);
+            }
+        }
+
+        return $cfg;
     }
 }

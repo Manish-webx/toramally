@@ -65,7 +65,7 @@
       <div><a class="top" href="{{ url('craft') }}" aria-current="{{ $nav === 'craft' ? 'true' : 'false' }}">Craft</a>
         <div class="mega"><div class="wrap" style="grid-template-columns:repeat({{ count($crafts) }},1fr)">
           @foreach ($crafts as $c)
-            <a href="{{ url('craft/' . $c['slug']) }}" style="text-decoration:none"><div style="aspect-ratio:1;overflow:hidden">{!! macro_slot($c['slug'], craft_colour($c['slug'])) !!}</div>
+            <a href="{{ url('craft/' . $c['slug']) }}" style="text-decoration:none"><div style="aspect-ratio:1;overflow:hidden">{!! craft_visual_slot($c['slug']) !!}</div>
             <div style="font-family:var(--serif);font-size:20px;margin-top:8px">{{ $c['name'] }}</div><div class="small brass">{{ $c['tagline'] }}</div></a>
           @endforeach
         </div></div>
