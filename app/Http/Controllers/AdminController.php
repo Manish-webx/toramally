@@ -876,12 +876,15 @@ class AdminController extends Controller
                         }
                     }
 
+                    $rawKind = (string) ($newKinds[$idx] ?? 'hero');
+                    $kind = ($rawKind === 'side' || $rawKind === '') ? 'hero' : $rawKind;
+
                     ProductImage::create([
                         'product_id' => $product->id,
                         'colour_id' => $colourId ?: null,
                         'path' => $relPath,
                         'alt' => !empty($newAlts[$idx]) ? trim($newAlts[$idx]) : ($product->name . ($chosenCol && $chosenCol !== '*' ? ' - ' . $chosenCol : '')),
-                        'kind' => $newKinds[$idx] ?? 'side',
+                        'kind' => $kind,
                         'sort' => (int)($newSorts[$idx] ?? ($idx * 10)),
                     ]);
                 }
@@ -1037,9 +1040,12 @@ class AdminController extends Controller
                             $cid = $colModel?->id;
                         }
                     }
+                    $rawExistingKind = (string) ($eKinds[$imgId] ?? $img->kind);
+                    $existingKind = ($rawExistingKind === 'side' || $rawExistingKind === '') ? 'hero' : $rawExistingKind;
+
                     $img->update([
                         'colour_id' => $cid ?: null,
-                        'kind' => $eKinds[$imgId] ?? $img->kind,
+                        'kind' => $existingKind,
                         'alt' => $eAlts[$imgId] ?? $img->alt,
                         'sort' => (int)($eSorts[$imgId] ?? $img->sort),
                     ]);
@@ -1080,12 +1086,15 @@ class AdminController extends Controller
                         }
                     }
 
+                    $rawKind = (string) ($newKinds[$idx] ?? 'hero');
+                    $kind = ($rawKind === 'side' || $rawKind === '') ? 'hero' : $rawKind;
+
                     ProductImage::create([
                         'product_id' => $product->id,
                         'colour_id' => $colourId ?: null,
                         'path' => $relPath,
                         'alt' => !empty($newAlts[$idx]) ? trim($newAlts[$idx]) : ($product->name . ($chosenCol && $chosenCol !== '*' ? ' - ' . $chosenCol : '')),
-                        'kind' => $newKinds[$idx] ?? 'side',
+                        'kind' => $kind,
                         'sort' => (int)($newSorts[$idx] ?? ($idx * 10)),
                     ]);
                 }

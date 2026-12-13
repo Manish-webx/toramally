@@ -270,7 +270,7 @@ class AdminPanelTest extends TestCase
         $this->assertDatabaseHas('product_images', [
             'product_id' => $product->id,
             'colour_id' => $cognacCol->id,
-            'kind' => 'side',
+            'kind' => 'hero',
         ]);
 
         $this->assertDatabaseHas('product_images', [

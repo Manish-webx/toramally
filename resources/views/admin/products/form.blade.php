@@ -201,7 +201,7 @@
                                             </td>
                                             <td>
                                                 <select name="existing_image_kinds[{{ $img->id }}]" class="form-select-custom" style="font-size:12px;padding:4px 8px">
-                                                    <option value="side" {{ in_array($img->kind, ['side', 'hero']) ? 'selected' : '' }}>Main Side View (Hero)</option>
+                                                    <option value="hero" {{ in_array($img->kind, ['side', 'hero']) ? 'selected' : '' }}>Main Side View (Hero)</option>
                                                     <option value="angle" {{ $img->kind === 'angle' ? 'selected' : '' }}>Angle Perspective</option>
                                                     <option value="macro" {{ $img->kind === 'macro' ? 'selected' : '' }}>Macro Craft Detail</option>
                                                     <option value="box" {{ $img->kind === 'box' ? 'selected' : '' }}>Presentation Box</option>
@@ -250,7 +250,7 @@
                                 <div class="col-md-2">
                                     <label class="form-label-custom" style="font-size:11px">View Angle</label>
                                     <select name="new_image_kinds[]" class="form-select-custom" style="font-size:12px">
-                                        <option value="side">Main Side (Hero)</option>
+                                        <option value="hero">Main Side (Hero)</option>
                                         <option value="angle">Angle View</option>
                                         <option value="macro">Macro Craft Detail</option>
                                         <option value="box">Box View</option>
@@ -395,7 +395,7 @@ function addNewImageRow() {
             <div class="col-md-2">
                 <label class="form-label-custom" style="font-size:11px">View Angle</label>
                 <select name="new_image_kinds[]" class="form-select-custom" style="font-size:12px">
-                    <option value="side">Main Side (Hero)</option>
+                    <option value="hero">Main Side (Hero)</option>
                     <option value="angle">Angle View</option>
                     <option value="macro">Macro Craft Detail</option>
                     <option value="box">Box View</option>
