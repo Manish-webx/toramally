@@ -370,24 +370,33 @@ if(PD){
       gal.innerHTML=`<div class="draw"><img src="${esc(cur.src)}" alt="${esc(cur.alt)}"></div>`;
       gal.classList.remove("zoom");
       if(thumbsWrap){
-        thumbsWrap.innerHTML=photos.map((p,i)=>`<button aria-pressed="${i===photoIdx?"true":"false"}" data-photo-idx="${i}" aria-label="${esc(p.label||"View "+(i+1))}" title="${esc(p.label||"")}"><img src="${esc(p.src)}" alt="${esc(p.alt)}"></button>`).join("");
-        $$("[data-photo-idx]",thumbsWrap).forEach(b=>b.onclick=()=>{
-          photoIdx=Number(b.dataset.photoIdx||0);
-          renderGallery(false);
-        });
+        thumbsWrap.innerHTML=photos.map((p,i)=>`<button type="button" aria-pressed="${i===photoIdx?"true":"false"}" data-photo-idx="${i}" aria-label="${esc(p.label||"View "+(i+1))}" title="${esc(p.label||"")}"><img src="${esc(p.src)}" alt="${esc(p.alt)}"></button>`).join("");
       }
     } else {
       gal.innerHTML=`<div class="draw">${visual(view)}</div>`;
       gal.classList.remove("zoom");
       if(thumbsWrap){
-        thumbsWrap.innerHTML=`<button aria-pressed="${view==="side"?"true":"false"}" data-view="side" aria-label="Side view"><div class="draw">${visual("side")}</div></button><button aria-pressed="${view==="macro"?"true":"false"}" data-view="macro" aria-label="Craft detail"><div class="draw macro-slot">${visual("macro")}</div></button><button aria-pressed="${view==="box"?"true":"false"}" data-view="box" aria-label="Presentation box"><div style="width:100%">${D.boxSVG()}</div></button>`;
-        $$("[data-view]",thumbsWrap).forEach(b=>b.onclick=()=>{
-          view=b.dataset.view;
-          renderGallery(false);
-        });
+        thumbsWrap.innerHTML=`<button type="button" aria-pressed="${view==="side"?"true":"false"}" data-view="side" aria-label="Side view"><div class="draw">${visual("side")}</div></button><button type="button" aria-pressed="${view==="macro"?"true":"false"}" data-view="macro" aria-label="Craft detail"><div class="draw macro-slot">${visual("macro")}</div></button><button type="button" aria-pressed="${view==="box"?"true":"false"}" data-view="box" aria-label="Presentation box"><div style="width:100%">${D.boxSVG()}</div></button>`;
       }
     }
   };
+  if(thumbsWrap){
+    thumbsWrap.addEventListener("click",(e)=>{
+      const pBtn=e.target.closest("[data-photo-idx]");
+      if(pBtn){
+        e.preventDefault();
+        photoIdx=Number(pBtn.dataset.photoIdx||0);
+        renderGallery(false);
+        return;
+      }
+      const vBtn=e.target.closest("[data-view]");
+      if(vBtn){
+        e.preventDefault();
+        view=vBtn.dataset.view;
+        renderGallery(false);
+      }
+    });
+  }
   renderGallery(true);
   $$("[data-col]").forEach(b=>b.onclick=()=>{colour=b.dataset.col;view="side";$$("[data-col]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("[data-colname]").textContent=colour;
     renderGallery(true);

@@ -112,14 +112,14 @@
       <div class="thumbs" role="group" aria-label="Images">
         @if (!empty($initialPhotos))
           @foreach ($initialPhotos as $i => $g)
-            <button aria-pressed="{{ $i === $activePhotoIdx ? 'true' : 'false' }}" data-photo-idx="{{ $i }}" aria-label="{{ $g['label'] }}" title="{{ $g['label'] }}">
+            <button type="button" aria-pressed="{{ $i === $activePhotoIdx ? 'true' : 'false' }}" data-photo-idx="{{ $i }}" aria-label="{{ $g['label'] }}" title="{{ $g['label'] }}">
               <img src="{{ $g['src'] }}" alt="{{ $g['alt'] }}">
             </button>
           @endforeach
         @else
-          <button aria-pressed="true" data-view="side" aria-label="Side view">{!! product_visual($p, $col) !!}</button>
-          <button aria-pressed="false" data-view="macro" aria-label="Craft detail">{!! product_visual($p, $col, 'macro') !!}</button>
-          <button aria-pressed="false" data-view="box" aria-label="Presentation box"><div data-box style="width:100%"></div></button>
+          <button type="button" aria-pressed="true" data-view="side" aria-label="Side view">{!! product_visual($p, $col) !!}</button>
+          <button type="button" aria-pressed="false" data-view="macro" aria-label="Craft detail">{!! product_visual($p, $col, 'macro') !!}</button>
+          <button type="button" aria-pressed="false" data-view="box" aria-label="Presentation box"><div data-box style="width:100%"></div></button>
         @endif
       </div>
     </div>

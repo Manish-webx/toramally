@@ -80,7 +80,7 @@
     <!-- Bootstrap 5 Grid & Utilities for responsive layout -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap-grid.min.css" rel="stylesheet">
     <!-- Tōramally Site Styles -->
-    <link rel="stylesheet" href="{{ asset('assets/css/site.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/site.css') }}?v={{ @filemtime(public_path('assets/css/site.css')) ?: 1 }}">
     <script
         type="application/ld+json">{!! json_encode($org, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     @if(!empty($meta['json_ld']))
@@ -98,8 +98,8 @@
     @include('layouts.footer')
     <script>window.TM = {!! json_encode($tmConfig, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!};</script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
-    <script src="{{ asset('assets/js/draw.js') }}"></script>
-    <script src="{{ asset('assets/js/site.js') }}" defer></script>
+    <script src="{{ asset('assets/js/draw.js') }}?v={{ @filemtime(public_path('assets/js/draw.js')) ?: 1 }}"></script>
+    <script src="{{ asset('assets/js/site.js') }}?v={{ @filemtime(public_path('assets/js/site.js')) ?: 1 }}" defer></script>
     @stack('scripts')
 </body>
 
