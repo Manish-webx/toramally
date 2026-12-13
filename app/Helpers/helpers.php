@@ -198,20 +198,41 @@ if (!function_exists('product_visual')) {
 
         $matchedColourIds = array_column(array_filter($colours, fn($c) => $c['name'] === $colour), 'id');
 
-        // Pass 1: Try finding specific variant image matching colour
+        $isHeroReq = in_array($kind, ['hero', 'side'], true);
+        $exactKindMatch = fn($imgKind) => ($imgKind === $kind)
+            || ($kind === 'any')
+            || ($isHeroReq && in_array($imgKind, ['hero', 'side'], true));
+        $looseKindMatch = fn($imgKind) => $exactKindMatch($imgKind)
+            || ($isHeroReq && $imgKind === 'angle');
+
+        // Pass 1a: Exact colour + exact kind (prefers 'hero'/'side' over 'angle')
         foreach ($images as $img) {
             $colMatch = !empty($img['colour_id']) && in_array($img['colour_id'], $matchedColourIds);
-            $kindMatch = ($img['kind'] === $kind) || ($kind === 'any') || (in_array($kind, ['hero', 'side']) && in_array($img['kind'], ['hero', 'side', 'angle']));
-            if ($colMatch && $kindMatch) {
+            if ($colMatch && $exactKindMatch($img['kind'])) {
                 return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
             }
         }
 
-        // Pass 2: Try finding general image (colour_id is null / 0)
+        // Pass 1b: Exact colour + angle fallback
+        foreach ($images as $img) {
+            $colMatch = !empty($img['colour_id']) && in_array($img['colour_id'], $matchedColourIds);
+            if ($colMatch && $looseKindMatch($img['kind'])) {
+                return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
+            }
+        }
+
+        // Pass 2a: General image (*) + exact kind
         foreach ($images as $img) {
             $isGeneral = empty($img['colour_id']);
-            $kindMatch = ($img['kind'] === $kind) || ($kind === 'any') || (in_array($kind, ['hero', 'side']) && in_array($img['kind'], ['hero', 'side', 'angle']));
-            if ($isGeneral && $kindMatch) {
+            if ($isGeneral && $exactKindMatch($img['kind'])) {
+                return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
+            }
+        }
+
+        // Pass 2b: General image (*) + angle fallback
+        foreach ($images as $img) {
+            $isGeneral = empty($img['colour_id']);
+            if ($isGeneral && $looseKindMatch($img['kind'])) {
                 return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
             }
         }
@@ -219,7 +240,12 @@ if (!function_exists('product_visual')) {
         // Pass 3: If product has any uploaded photo (e.g. attached to another colour or angle), show it rather than falling back to SVG
         if (in_array($kind, ['hero', 'side', 'any'], true) && !empty($images)) {
             foreach ($images as $img) {
-                if (in_array($img['kind'], ['hero', 'side', 'angle'], true) || $kind === 'any') {
+                if (in_array($img['kind'], ['hero', 'side'], true)) {
+                    return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
+                }
+            }
+            foreach ($images as $img) {
+                if ($img['kind'] === 'angle' || $kind === 'any') {
                     return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
                 }
             }

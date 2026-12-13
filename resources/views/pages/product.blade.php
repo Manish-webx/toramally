@@ -22,26 +22,60 @@
     $commission = ($p['buy_mode'] ?? '') === 'Commission';
     $pageUrl = product_url($p);
 
+    $kindLabels = [
+        'hero'  => 'Main Side View',
+        'side'  => 'Main Side View',
+        'angle' => 'Angle Perspective',
+        'macro' => 'Macro Craft Detail',
+        'box'   => 'Presentation Box',
+    ];
     $imgMap = [];
+    $galleryImages = [];
     $firstSideImg = null;
-    foreach ($p['images'] ?? [] as $img) {
+    foreach ($p['images'] ?? [] as $idx => $img) {
         $cname = '*';
         foreach ($p['colours'] ?? [] as $c) {
             if (!empty($c['id']) && $c['id'] == ($img['colour_id'] ?? null)) {
                 $cname = $c['name'];
             }
         }
-        $view = in_array($img['kind'] ?? '', ['hero', 'angle'], true) ? 'side' : ($img['kind'] ?? 'side');
-        $imgObj = ['src' => asset(ltrim($img['path'], '/')), 'alt' => $img['alt'] ?: $p['name']];
-        if (!isset($imgMap[$cname][$view])) {
+        $rawKind = (string) ($img['kind'] ?? 'hero');
+        $normKind = $rawKind === 'side' ? 'hero' : $rawKind;
+        $view = in_array($normKind, ['hero', 'angle'], true) ? 'side' : $normKind;
+        $src = asset(ltrim($img['path'], '/'));
+        $altTxt = $img['alt'] ?: $p['name'];
+        $imgObj = ['src' => $src, 'alt' => $altTxt];
+        if (!isset($imgMap[$cname][$view]) || $normKind === 'hero') {
             $imgMap[$cname][$view] = $imgObj;
         }
-        if ($view === 'side' && !$firstSideImg) {
+        if ($view === 'side' && (!$firstSideImg || $normKind === 'hero')) {
             $firstSideImg = $imgObj;
         }
+        $galleryImages[] = [
+            'id'     => $img['id'] ?? ($idx + 1),
+            'colour' => $cname,
+            'kind'   => $normKind,
+            'label'  => $kindLabels[$normKind] ?? ucfirst($normKind),
+            'src'    => $src,
+            'alt'    => $altTxt,
+            'sort'   => (int) ($img['sort'] ?? 0),
+        ];
     }
     if ($firstSideImg && empty($imgMap['*']['side'])) {
         $imgMap['*']['side'] = $firstSideImg;
+    }
+
+    // Initial thumbnails for the first colour ($col)
+    $initialPhotos = array_values(array_filter($galleryImages, fn($g) => $g['colour'] === $col || $g['colour'] === '*'));
+    if (empty($initialPhotos) && !empty($galleryImages)) {
+        $initialPhotos = $galleryImages;
+    }
+    $activePhotoIdx = 0;
+    foreach ($initialPhotos as $i => $g) {
+        if ($g['kind'] === 'hero') {
+            $activePhotoIdx = $i;
+            break;
+        }
     }
 
     $drawing = $p['drawing'] ?? [];
@@ -55,6 +89,7 @@
         'drawing' => $drawing,
         'colours' => array_map(fn($c) => ['name' => $c['name'], 'price_diff' => (int) ($c['price_diff'] ?? 0)], $p['colours'] ?? []),
         'images' => (object) $imgMap,
+        'gallery' => $galleryImages,
         'ready' => $p['ready'] ?? [],
         'avail' => $p['availability'] ?? '',
         'lead' => [(int) ($p['lead_min'] ?? 5), (int) ($p['lead_max'] ?? 7)],
@@ -67,11 +102,25 @@
   @include('partials.crumbs', ['items' => [['Home', ''], [$service ? 'Services' : $p['category'], $service ? null : 'shop/' . strtolower($p['category'])], [$p['name'], null]]])
   <div class="pdp">
     <div>
-      <div class="gal-main" data-gal tabindex="0" role="button" aria-label="Zoom image">{!! product_visual($p, $col) !!}</div>
+      <div class="gal-main" data-gal tabindex="0" role="button" aria-label="Zoom image">
+        @if (!empty($initialPhotos))
+          <div class="draw"><img src="{{ $initialPhotos[$activePhotoIdx]['src'] }}" alt="{{ $initialPhotos[$activePhotoIdx]['alt'] }}"></div>
+        @else
+          {!! product_visual($p, $col) !!}
+        @endif
+      </div>
       <div class="thumbs" role="group" aria-label="Images">
-        <button aria-pressed="true" data-view="side" aria-label="Side view">{!! product_visual($p, $col) !!}</button>
-        <button aria-pressed="false" data-view="macro" aria-label="Craft detail">{!! product_visual($p, $col, 'macro') !!}</button>
-        <button aria-pressed="false" data-view="box" aria-label="Presentation box"><div data-box style="width:100%"></div></button>
+        @if (!empty($initialPhotos))
+          @foreach ($initialPhotos as $i => $g)
+            <button aria-pressed="{{ $i === $activePhotoIdx ? 'true' : 'false' }}" data-photo-idx="{{ $i }}" aria-label="{{ $g['label'] }}" title="{{ $g['label'] }}">
+              <img src="{{ $g['src'] }}" alt="{{ $g['alt'] }}">
+            </button>
+          @endforeach
+        @else
+          <button aria-pressed="true" data-view="side" aria-label="Side view">{!! product_visual($p, $col) !!}</button>
+          <button aria-pressed="false" data-view="macro" aria-label="Craft detail">{!! product_visual($p, $col, 'macro') !!}</button>
+          <button aria-pressed="false" data-view="box" aria-label="Presentation box"><div data-box style="width:100%"></div></button>
+        @endif
       </div>
     </div>
     <div class="pinfo">

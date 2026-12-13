@@ -339,19 +339,58 @@ function sizeLabel(uk,sys,women){ const n=parseFloat(String(uk).replace("UK ",""
   if(sys==="UK")return "UK "+n; if(sys==="India")return "India "+n; if(sys==="EU")return "EU "+(n+(women?33:34)); return "US "+(n+(women?2:1)); }
 function applySizeSys(sel,women){ if(!sel)return; [...sel.options].forEach(o=>{if(o.value&&o.value.startsWith("UK"))o.textContent=sizeLabel(o.value,SIZESYS,women)}); }
 if(PD){
-  let colour=PD.colours[0].name, view="side";
-  const gal=$("[data-gal]"), sel=$("#sizeSel"), women=PD.women;
+  let colour=PD.colours[0].name, view="side", photoIdx=0;
+  const gal=$("[data-gal]"), thumbsWrap=$(".thumbs"), sel=$("#sizeSel"), women=PD.women;
+  const gallery=Array.isArray(PD.gallery)?PD.gallery:[];
+  const photosFor=(col)=>{
+    const exact=gallery.filter(g=>g.colour===col);
+    const gen=gallery.filter(g=>g.colour==="*");
+    const merged=[...exact,...gen];
+    if(merged.length) return merged;
+    return (col===(PD.colours[0]?.name)&&gallery.length)?gallery:[];
+  };
   applySizeSys(sel,women); $$("[data-sys]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.sys===SIZESYS));
-  const visual=(v)=>{ const imgs=PD.images[colour]||PD.images["*"]||{};
+  const visual=(v)=>{
+    const imgs={...(PD.images["*"]||{}),...(PD.images[colour]||{})};
     if(v==="box") return imgs.box ? `<img src="${esc(imgs.box.src)}" alt="${esc(imgs.box.alt)}">` : `<div style="width:60%">${D.boxSVG()}</div>`;
     if(imgs[v]) return `<img src="${esc(imgs[v].src)}" alt="${esc(imgs[v].alt)}">`;
     if(v==="macro") return imgs.macro ? `<img src="${esc(imgs.macro.src)}" alt="${esc(imgs.macro.alt)}">` : D.macroSVG(PD.craft,colour);
     if(imgs.side) return `<img src="${esc(imgs.side.src)}" alt="${esc(imgs.side.alt)}">`;
-    return D.shoeSVG({...PD.drawing,colour,craft:PD.craft,alt:PD.name+" in "+colour}); };
-  const draw=()=>{gal.innerHTML=`<div class="draw">${visual(view)}</div>`; gal.classList.remove("zoom")};
-  $$("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;$$("[data-view]").forEach(x=>x.setAttribute("aria-pressed",x===b));draw()});
-  $$("[data-col]").forEach(b=>b.onclick=()=>{colour=b.dataset.col;$$("[data-col]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("[data-colname]").textContent=colour;
-    const t=$$("[data-view]"); t[0].innerHTML=`<div class="draw">${visual("side")}</div>`; t[1].innerHTML=`<div class="draw macro-slot">${visual("macro")}</div>`; draw();
+    return D.shoeSVG({...PD.drawing,colour,craft:PD.craft,alt:PD.name+" in "+colour});
+  };
+  const renderGallery=(resetIdx=true)=>{
+    const photos=photosFor(colour);
+    if(photos.length){
+      if(resetIdx){
+        const hi=photos.findIndex(p=>p.kind==="hero");
+        photoIdx=hi>=0?hi:0;
+      }
+      if(photoIdx>=photos.length) photoIdx=0;
+      const cur=photos[photoIdx];
+      gal.innerHTML=`<div class="draw"><img src="${esc(cur.src)}" alt="${esc(cur.alt)}"></div>`;
+      gal.classList.remove("zoom");
+      if(thumbsWrap){
+        thumbsWrap.innerHTML=photos.map((p,i)=>`<button aria-pressed="${i===photoIdx?"true":"false"}" data-photo-idx="${i}" aria-label="${esc(p.label||"View "+(i+1))}" title="${esc(p.label||"")}"><img src="${esc(p.src)}" alt="${esc(p.alt)}"></button>`).join("");
+        $$("[data-photo-idx]",thumbsWrap).forEach(b=>b.onclick=()=>{
+          photoIdx=Number(b.dataset.photoIdx||0);
+          renderGallery(false);
+        });
+      }
+    } else {
+      gal.innerHTML=`<div class="draw">${visual(view)}</div>`;
+      gal.classList.remove("zoom");
+      if(thumbsWrap){
+        thumbsWrap.innerHTML=`<button aria-pressed="${view==="side"?"true":"false"}" data-view="side" aria-label="Side view"><div class="draw">${visual("side")}</div></button><button aria-pressed="${view==="macro"?"true":"false"}" data-view="macro" aria-label="Craft detail"><div class="draw macro-slot">${visual("macro")}</div></button><button aria-pressed="${view==="box"?"true":"false"}" data-view="box" aria-label="Presentation box"><div style="width:100%">${D.boxSVG()}</div></button>`;
+        $$("[data-view]",thumbsWrap).forEach(b=>b.onclick=()=>{
+          view=b.dataset.view;
+          renderGallery(false);
+        });
+      }
+    }
+  };
+  renderGallery(true);
+  $$("[data-col]").forEach(b=>b.onclick=()=>{colour=b.dataset.col;view="side";$$("[data-col]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("[data-colname]").textContent=colour;
+    renderGallery(true);
     const diff=+(b.dataset.diff||0); $$("[data-price] .money").forEach(m=>{m.dataset.inr=PD.price+diff}); refreshMoney();});
   const zoom=e=>{ if(gal.classList.contains("zoom")){gal.classList.remove("zoom");return} const r=gal.getBoundingClientRect(), s=gal.firstElementChild; const x=e.clientX?((e.clientX-r.left)/r.width*100):50, y=e.clientY?((e.clientY-r.top)/r.height*100):50; s.style.transformOrigin=`${x}% ${y}%`; gal.classList.add("zoom")};
   gal.addEventListener("click",zoom); gal.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();zoom(e)}});
@@ -361,7 +400,10 @@ if(PD){
     if(sel&&!sel.value){$("#sizeField").classList.add("bad");sel.focus();if(!matchMedia("(min-width:1024px)").matches)sel.scrollIntoView({block:"center"});return}
     const size=sel?sel.value:(PD.ready[0]||"");
     const mto = PD.avail!=="Ready to Ship" || (sel&&!PD.ready.includes(size));
-    const c=PD.colours.find(x=>x.name===colour)||{price_diff:0}; const img=(PD.images[colour]||PD.images["*"]||{}).side;
+    const c=PD.colours.find(x=>x.name===colour)||{price_diff:0};
+    const photos=photosFor(colour);
+    const heroPhoto=photos.find(x=>x.kind==="hero")||photos[0];
+    const img=heroPhoto||(PD.images[colour]||PD.images["*"]||{}).side;
     bagAdd({key:PD.slug,name:PD.name,colour:PD.service?"":colour,size,price:PD.price+(+c.price_diff||0),shape:PD.drawing.shape,craft:PD.craft,art:PD.drawing.art,img:img?img.src:null,
       note:PD.service?"":(mto?`Made to Order, ${PD.lead[0]} to ${PD.lead[1]} weeks`:"Ready to Ship")});
   };
