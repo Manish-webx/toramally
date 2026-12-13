@@ -203,7 +203,7 @@ if (!function_exists('product_visual')) {
             $colMatch = !empty($img['colour_id']) && in_array($img['colour_id'], $matchedColourIds);
             $kindMatch = ($img['kind'] === $kind) || ($kind === 'any') || (in_array($kind, ['hero', 'side']) && in_array($img['kind'], ['hero', 'side', 'angle']));
             if ($colMatch && $kindMatch) {
-                return '<img src="' . e(asset($img['path'])) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async" width="2000" height="2500">';
+                return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
             }
         }
 
@@ -212,8 +212,19 @@ if (!function_exists('product_visual')) {
             $isGeneral = empty($img['colour_id']);
             $kindMatch = ($img['kind'] === $kind) || ($kind === 'any') || (in_array($kind, ['hero', 'side']) && in_array($img['kind'], ['hero', 'side', 'angle']));
             if ($isGeneral && $kindMatch) {
-                return '<img src="' . e(asset($img['path'])) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async" width="2000" height="2500">';
+                return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
             }
+        }
+
+        // Pass 3: If product has any uploaded photo (e.g. attached to another colour or angle), show it rather than falling back to SVG
+        if (in_array($kind, ['hero', 'side', 'any'], true) && !empty($images)) {
+            foreach ($images as $img) {
+                if (in_array($img['kind'], ['hero', 'side', 'angle'], true) || $kind === 'any') {
+                    return '<img src="' . e(asset(ltrim($img['path'], '/'))) . '" alt="' . e($img['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
+                }
+            }
+            $firstImg = $images[0];
+            return '<img src="' . e(asset(ltrim($firstImg['path'], '/'))) . '" alt="' . e($firstImg['alt'] ?: $alt) . '" loading="lazy" decoding="async">';
         }
         
         $craftSlug = $pArr['craft'] ?? ($pArr['craft_slug'] ?? 'patina');

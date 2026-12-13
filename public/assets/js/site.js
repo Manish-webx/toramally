@@ -220,7 +220,7 @@ function renderBag(){
   }
 
   body.innerHTML=BAG.map(b=>`<div style="display:grid;grid-template-columns:88px 1fr;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)">
-    <div style="background:var(--ivory-50);display:grid;place-items:center;aspect-ratio:1">${b.img?`<img src="${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:cover">`:D.shoeSVG({shape:b.shape,colour:b.colour,craft:b.craft,art:b.art,initials:b.initials,gold:b.gold})}</div>
+    <div style="background:var(--ivory-50);display:grid;place-items:center;aspect-ratio:1;overflow:hidden">${b.img?`<img src="${esc(b.img)}" alt="" style="width:100%;height:100%;object-fit:contain">`:D.shoeSVG({shape:b.shape,colour:b.colour,craft:b.craft,art:b.art,initials:b.initials,gold:b.gold})}</div>
     <div><div style="font-family:var(--serif);font-size:20px">${esc(b.name)}</div><div class="small muted">${esc([b.colour,b.size,b.detail].filter(Boolean).join(", "))}</div><div class="small muted">${esc(b.note||"")}</div>
     <div class="row" style="justify-content:space-between;margin-top:6px"><span class="price" style="font-size:16px">${moneyHTML(b.price)}${b.qty>1?` × ${b.qty}`:""}</span><button class="tlink" data-rmbag="${b.id}">Remove</button></div></div></div>`).join("")
    +`<label class="field" style="margin-top:20px"><span>Gift note (optional)</span><textarea data-gift maxlength="300" style="min-height:70px">${esc(store.get("gift",""))}</textarea></label>`

@@ -23,6 +23,7 @@
     $pageUrl = product_url($p);
 
     $imgMap = [];
+    $firstSideImg = null;
     foreach ($p['images'] ?? [] as $img) {
         $cname = '*';
         foreach ($p['colours'] ?? [] as $c) {
@@ -31,9 +32,16 @@
             }
         }
         $view = in_array($img['kind'] ?? '', ['hero', 'angle'], true) ? 'side' : ($img['kind'] ?? 'side');
+        $imgObj = ['src' => asset(ltrim($img['path'], '/')), 'alt' => $img['alt'] ?: $p['name']];
         if (!isset($imgMap[$cname][$view])) {
-            $imgMap[$cname][$view] = ['src' => asset($img['path']), 'alt' => $img['alt'] ?: $p['name']];
+            $imgMap[$cname][$view] = $imgObj;
         }
+        if ($view === 'side' && !$firstSideImg) {
+            $firstSideImg = $imgObj;
+        }
+    }
+    if ($firstSideImg && empty($imgMap['*']['side'])) {
+        $imgMap['*']['side'] = $firstSideImg;
     }
 
     $drawing = $p['drawing'] ?? [];

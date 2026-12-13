@@ -57,7 +57,7 @@
             @endforeach
             <h4 style="margin-top:24px">By availability</h4><a href="{{ url('shop?avail=Ready+to+Ship') }}">Ready to Ship</a><a href="{{ url('shop?avail=Made+to+Order') }}">Made to Order</a></div>
           <div class="feat">@if ($feature)
-            <a href="{{ product_url($feature) }}" style="text-decoration:none"><div style="background:var(--ivory-100)">{!! product_visual($feature) !!}</div>
+            <a href="{{ product_url($feature) }}" style="text-decoration:none"><div style="background:var(--ivory-100);aspect-ratio:4/3;overflow:hidden;display:grid;place-items:center">{!! product_visual($feature) !!}</div>
             <div style="font-family:var(--serif);font-size:22px;margin-top:8px">{{ $feature['name'] }}</div><div class="small muted">{{ $feature['silhouette'] . ', ' . $feature['craft_name'] }}</div></a>
           @endif</div>
         </div></div>
